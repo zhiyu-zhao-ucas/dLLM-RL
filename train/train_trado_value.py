@@ -110,6 +110,7 @@ def main():
 
     project_name = config.experiment.project
     pretrained_model = "./" + project_name + "/ckpt/" + config.model.optimized_value_name
+    policy_model_path = "./" + project_name + "/ckpt/" + config.model.optimized_name
 
     from transformers import AutoConfig
     from train.init_sdar_value_model import _get_value_model
@@ -118,6 +119,23 @@ def main():
 
     tokenizer = AutoTokenizer.from_pretrained(pretrained_model, trust_remote_code=True)
     value_model = value_model_class.from_pretrained(pretrained_model, trust_remote_code=True, torch_dtype="auto")
+
+    # Optional Rao-Blackwellized value estimation controls.
+    rb_cfg = OmegaConf.select(config, "training.value_rbo", default={})
+    if rb_cfg is None:
+        rb_cfg = {}
+    rb_enabled = bool(rb_cfg.get("enable", False))
+    rb_topk = int(rb_cfg.get("topk", 8))
+    rb_tail_samples = int(rb_cfg.get("tail_samples", 1))
+    rb_max_positions_per_batch = int(rb_cfg.get("max_positions_per_batch", 0))
+    rb_temperature = float(rb_cfg.get("temperature", 1.0))
+    rb_seed = int(rb_cfg.get("seed", 1234))
+
+    policy_model = None
+    if rb_enabled:
+        policy_model = SDARForCausalLM.from_pretrained(policy_model_path, trust_remote_code=True, torch_dtype="auto")
+        if hasattr(policy_model, "config"):
+            policy_model.config.fuse_cross_entropy = False
 
     # Enable TF32 on Ampere GPUs
     if config.training.enable_tf32:
@@ -205,8 +223,14 @@ def main():
         value_model.gradient_checkpointing_enable()
         if hasattr(value_model, "config"):
             value_model.config.use_cache = False
+        if rb_enabled and policy_model is not None:
+            policy_model.gradient_checkpointing_enable()
+            if hasattr(policy_model, "config"):
+                policy_model.config.use_cache = False
     else:
         value_model = value_model.to(accelerator.device)
+        if rb_enabled and policy_model is not None:
+            policy_model = policy_model.to(accelerator.device)
 
     mask_id = tokenizer.mask_token_id
     pad_id = tokenizer.pad_token_id
@@ -620,12 +644,131 @@ def main():
     #       Prepare accelerator     #
     #################################
     logger.info("Preparing model, optimizer and dataloaders")
-    value_model, optimizer, lr_scheduler, train_dataloader_lm = accelerator.prepare(
-        value_model, optimizer, lr_scheduler, train_dataloader_lm
-    )
+    if rb_enabled and policy_model is not None:
+        value_model, policy_model, optimizer, lr_scheduler, train_dataloader_lm = accelerator.prepare(
+            value_model, policy_model, optimizer, lr_scheduler, train_dataloader_lm
+        )
+    else:
+        value_model, optimizer, lr_scheduler, train_dataloader_lm = accelerator.prepare(
+            value_model, optimizer, lr_scheduler, train_dataloader_lm
+        )
 
 
     import torch.nn.functional as F
+
+    @torch.no_grad()
+    def rb_expected_values_at_positions(
+        extended_input_ids,
+        attention_mask,
+        tok_idx_ext,
+        p_mask,
+        base_values,
+        topk,
+        tail_samples,
+        max_positions_per_batch,
+        temperature,
+        rng,
+    ):
+        """
+        Rao-Blackwellized estimator of E[V | state] on selected p_mask positions.
+        Exact over top-k policy tokens + Monte-Carlo over tail.
+        """
+        if policy_model is None:
+            return base_values
+
+        B, T = p_mask.shape
+        V = base_values.clone()
+
+        logits = policy_model(
+            input_ids=extended_input_ids,
+            attention_mask=attention_mask,
+            position_ids=tok_idx_ext
+        ).logits
+
+        L0 = start_pos
+        L1 = T - L0
+        logits = torch.cat([logits[:, :L0, :], logits[:, L0 + L1 :, :]], dim=1)
+        if temperature != 1.0:
+            logits = logits / max(temperature, 1e-6)
+        probs = torch.softmax(logits, dim=-1)
+
+        pos_idx = p_mask.nonzero(as_tuple=False)
+        if pos_idx.numel() == 0:
+            return V
+
+        if max_positions_per_batch > 0 and pos_idx.size(0) > max_positions_per_batch:
+            pos_idx = pos_idx[:max_positions_per_batch]
+
+        sampled_vals = []
+        sampled_meta = []
+
+        for n in range(pos_idx.size(0)):
+            b = int(pos_idx[n, 0].item())
+            t = int(pos_idx[n, 1].item())
+            p_bt = probs[b, t]
+
+            k = min(topk, p_bt.numel())
+            if k <= 0:
+                continue
+            pk, ik = torch.topk(p_bt, k=k, dim=-1)
+            topk_mass = pk.sum()
+            tail_mass = torch.clamp(1.0 - topk_mass, min=0.0)
+
+            candidates = ik.tolist()
+            cand_weights = pk.tolist()
+
+            if tail_samples > 0 and tail_mass.item() > 1e-12 and k < p_bt.numel():
+                tail_p = p_bt.clone()
+                tail_p[ik] = 0.0
+                tail_sum = tail_p.sum()
+                if tail_sum.item() > 1e-12:
+                    tail_p = tail_p / tail_sum
+                    tail_idx = torch.multinomial(
+                        tail_p,
+                        num_samples=tail_samples,
+                        replacement=True,
+                        generator=rng,
+                    )
+                    for ti in tail_idx.tolist():
+                        candidates.append(int(ti))
+                        cand_weights.append(float(tail_mass.item() / tail_samples))
+
+            if not candidates:
+                continue
+
+            for c in range(len(candidates)):
+                token_id = int(candidates[c])
+                x = extended_input_ids[b].clone()
+                x[t] = token_id
+                sampled_vals.append(x)
+                sampled_meta.append((b, t, float(cand_weights[c])))
+
+        if not sampled_vals:
+            return V
+
+        xs = torch.stack(sampled_vals, dim=0)
+        src_rows = torch.tensor([b for (b, _, _) in sampled_meta], dtype=torch.long, device=extended_input_ids.device)
+        attn_rep = attention_mask.index_select(0, src_rows)
+        tok_rep = tok_idx_ext.index_select(0, src_rows)
+
+        v_all = value_model(
+            input_ids=xs,
+            attention_mask=attn_rep,
+            position_ids=tok_rep
+        )
+        v_all = torch.cat([v_all[:, :L0], v_all[:, L0 + L1 :]], dim=1)
+
+        accum = {}
+        for i, (b, t, w) in enumerate(sampled_meta):
+            key = (b, t)
+            if key not in accum:
+                accum[key] = 0.0
+            accum[key] += float(w) * float(v_all[i, t].item())
+
+        for (b, t), val in accum.items():
+            V[b, t] = val
+
+        return V
 
 
 
@@ -641,6 +784,10 @@ def main():
             batch_size):
 
         value_model.eval()
+        if rb_enabled and policy_model is not None:
+            policy_model.eval()
+        rng = torch.Generator(device=accelerator.device)
+        rng.manual_seed(rb_seed + int(accelerator.process_index))
         dl = train_dataloader_lm
 
         for batch in dl:
@@ -666,6 +813,21 @@ def main():
             values = torch.cat([values[:, :L0], values[:, L0 + L1 :]], dim=1)  # (B, L0+L1)
             values = torch.where(p_mask, values, torch.zeros_like(values))
 
+            if rb_enabled and policy_model is not None:
+                values = rb_expected_values_at_positions(
+                    extended_input_ids=extended_input_ids,
+                    attention_mask=attention_mask,
+                    tok_idx_ext=tok_idx_ext,
+                    p_mask=p_mask,
+                    base_values=values,
+                    topk=rb_topk,
+                    tail_samples=rb_tail_samples,
+                    max_positions_per_batch=rb_max_positions_per_batch,
+                    temperature=rb_temperature,
+                    rng=rng,
+                )
+                values = torch.where(p_mask, values, torch.zeros_like(values))
+
             if accelerator.num_processes > 1:
                 ids_dev   = ids.to(accelerator.device)
                 ids_pad    = accelerator.pad_across_processes(ids_dev, dim=0, pad_index=-1)
@@ -684,6 +846,8 @@ def main():
 
         accelerator.wait_for_everyone()
         value_model.train()
+        if rb_enabled and policy_model is not None:
+            policy_model.train()
 
 
 

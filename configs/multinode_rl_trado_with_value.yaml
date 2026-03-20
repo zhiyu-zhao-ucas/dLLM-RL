@@ -77,6 +77,13 @@ training:
     gam: 1.0
     lam: 1.0
     use_kl_estimator_k3: True
+    value_rbo:
+        enable: False
+        topk: 8
+        tail_samples: 1
+        max_positions_per_batch: 0
+        temperature: 1.0
+        seed: 1234
 
 
 optimizer:

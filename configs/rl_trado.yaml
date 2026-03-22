@@ -17,7 +17,7 @@ experiment:
     node_index: 0
 
 model:
-    pretrained_model: "/abs/path/of/model" # absolute path of your model
+    pretrained_model: "Gen-Verse/TraDo-4B-Instruct" # local absolute path or HF repo id
     optimized_name: "optimized" # the output name for your optimized model, will be saved under sft_dream/ckpt
     model_base: "trado" 
 
@@ -25,7 +25,7 @@ model:
 
 
 dataset:
-    train_dataset: "dataset_name" # "MATH_train""PrimeIntellect"
+    train_dataset: "MATH_train" # "MATH_train""PrimeIntellect"
     optimization_data: "rl_data" # name of the rollout data output
     data_type: "math" # "math" "code" 
 

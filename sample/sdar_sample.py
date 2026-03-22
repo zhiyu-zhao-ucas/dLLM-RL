@@ -9,6 +9,8 @@ _cache_root = "/dev/shm/torch_cache"       # or "/local_nvme/torch_cache"
 _os.makedirs(_cache_root, exist_ok=True)
 _os.environ["TORCH_EXTENSIONS_DIR"] = _os.path.join(_cache_root, "torch_extensions")
 _os.environ["TRITON_CACHE_DIR"]      = _os.path.join(_cache_root, "triton")
+# Keep Hugging Face artifacts in a persistent cache instead of tmpfs.
+_os.environ.setdefault("HF_HOME", _os.path.expanduser("~/.cache/huggingface"))
 _os.environ["XDG_CACHE_HOME"]        = _cache_root
 _os.environ.setdefault("CUDA_MODULE_LOADING", "LAZY")
 

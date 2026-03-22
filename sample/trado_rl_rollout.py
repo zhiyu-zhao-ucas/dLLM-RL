@@ -10,6 +10,8 @@ _cache_root = "/dev/shm/torch_cache"       # or "/local_nvme/torch_cache"
 _os.makedirs(_cache_root, exist_ok=True)
 _os.environ["TORCH_EXTENSIONS_DIR"] = _os.path.join(_cache_root, "torch_extensions")
 _os.environ["TRITON_CACHE_DIR"]      = _os.path.join(_cache_root, "triton")
+# Keep Hugging Face artifacts in a persistent cache instead of tmpfs.
+_os.environ.setdefault("HF_HOME", _os.path.expanduser("~/.cache/huggingface"))
 _os.environ["XDG_CACHE_HOME"]        = _cache_root
 _os.environ.setdefault("CUDA_MODULE_LOADING", "LAZY")
 
@@ -162,7 +164,8 @@ def _llm_worker_run(args):
         enforce_eager=enforce_eager,
         tensor_parallel_size=tp,
         mask_token_id=151669,
-        block_length=block_size
+        block_length=block_size,
+        gpu_memory_utilization=0.9
     )
     sp = SamplingParams(**sampling_kwargs)
     outs = llm.generate_streaming(prompts_slice, sp, max_active=max_active)
@@ -246,7 +249,7 @@ if __name__ == "__main__":
 
 
 
-    from transformers import AutoTokenizer
+    from transformers import AutoTokenizer, AutoModelForCausalLM
 
     # --- graceful shutdown & unique port ---
     import os, sys, atexit, signal, torch.distributed as dist
@@ -401,16 +404,61 @@ if __name__ == "__main__":
 
     block_size = config.rollout.block_size
     
+    # --------------------------- RB Logic Start ---------------------------
+    rb_enabled = getattr(config.rollout, "rb_rollout", False)
+    rb_top_k   = getattr(config.rollout, "rb_top_k", 3)
+    rb_tokens_map = {}
 
-
-
-
-
+    if rb_enabled:
+        cprint(f"RB Rollout Enabled: Pre-computing top-{rb_top_k} tokens...", "yellow")
+        
+        rb_prompts = []
+        # Replicating logic to build prompt strings for pre-computation
+        for i in range(num):
+             curr_sys_prompt = system_prompts
+             if code_task:
+                 if data[i].get("test_method") == "stdio":
+                     curr_sys_prompt = system_prompts_stdio
+                 else:
+                     curr_sys_prompt = system_prompts_function + data[i].get("prefix", "")
+             
+             prompt = Template(curr_sys_prompt).render(problem = data[i]["question"])
+             rb_prompts.append(prompt)
+             
+        # Batch inference with Transformers
+        rb_model = AutoModelForCausalLM.from_pretrained(
+            model_path, 
+            torch_dtype=torch.bfloat16, 
+            device_map="auto",
+            trust_remote_code=True
+        ).eval()
+        
+        # Batch size for pre-computation
+        rb_bs = 8
+        for i in range(0, num, rb_bs):
+             chunk = rb_prompts[i:i+rb_bs]
+             inps = tokenizer(chunk, return_tensors="pt", padding=True, padding_side="left").to(rb_model.device)
+             with torch.no_grad():
+                 out = rb_model(**inps)
+                 # Get top-k tokens for the last position
+                 v, idx = torch.topk(out.logits[:, -1, :], k=rb_top_k)
+             
+             for local_j, indices in enumerate(idx):
+                 global_idx = i + local_j
+                 # Decode tokens (cleanly)
+                 rb_tokens_map[global_idx] = [tokenizer.decode([tk]) for tk in indices.tolist()]
+                 
+        del rb_model
+        torch.cuda.empty_cache()
+        cprint("RB Pre-computation done. Model unloaded.", "green")
+    # --------------------------- RB Logic End ---------------------------
 
     # initialization
     generation_prompts = []
     prefix_list = []
     index_list = []
+    forced_tokens_list = [] # Store tokens forced by RB to prepend later
+
     for i in range(num):
         # preprocess
         if code_task:
@@ -420,14 +468,37 @@ if __name__ == "__main__":
             else:
                 system_prompts = system_prompts_function + data[i]["prefix"]
                 prefix_list = prefix_list + [data[i]["prefix"]] * k_sample
-        generation_prompts = generation_prompts + [get_prompt(data[i])] * k_sample
+        
+        base_prompt = get_prompt(data[i])
+        
+        # Determine prompts for k samples
+        current_prompts = []
+        current_forced = []
+        
+        if rb_enabled and i in rb_tokens_map:
+            top_toks = rb_tokens_map[i]
+            for k in range(k_sample):
+                if k < len(top_toks):
+                    token = top_toks[k]
+                    current_prompts.append(base_prompt + token)
+                    current_forced.append(token)
+                else:
+                    current_prompts.append(base_prompt)
+                    current_forced.append("")
+        else:
+            current_prompts = [base_prompt] * k_sample
+            current_forced  = [""] * k_sample
+
+        generation_prompts.extend(current_prompts)
+        forced_tokens_list.extend(current_forced)
         
         index_list = index_list + [i] * k_sample
         data[i]["full_output"] = []
         data[i]["step_map"] = []
         data[i]["extracted_output"] = []
         data[i]["response_length"] = []
-        data[i]["prompt"] = get_prompt(data[i])
+        data[i]["prompt"] = base_prompt
+
     
 
 
@@ -509,7 +580,8 @@ if __name__ == "__main__":
             enforce_eager=enforce_eager,
             tensor_parallel_size=config.rollout.tensor_parallel_size,
             mask_token_id=151669,   # Optional: only needed for masked/diffusion models
-            block_length=block_size
+            block_length=block_size,
+            gpu_memory_utilization=0.9
         )
         _llm = llm
 

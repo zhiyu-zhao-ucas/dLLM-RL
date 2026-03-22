@@ -84,6 +84,8 @@ class TrainDataset(Dataset):
         self.old_values = torch.full((len(extended_input_ids), p_mask.shape[1]), 0.0)
         # Advantage placeholder (to be filled later)
         self.adv = torch.full((len(extended_input_ids), p_mask.shape[1]), 0.0)
+        # Optional sparse Rao-Blackwell candidate specs, keyed by row index.
+        self.rb_candidate_specs = [None] * len(extended_input_ids)
 
     def __len__(self):
         return len(self.extended_input_ids)
@@ -110,6 +112,10 @@ def main():
 
     project_name = config.experiment.project
     pretrained_model = "./" + project_name + "/ckpt/" + config.model.optimized_value_name
+    if config.experiment.current_epoch == 1:
+        policy_pretrained_model = config.model.pretrained_model
+    else:
+        policy_pretrained_model = "./" + project_name + "/ckpt/" + config.model.optimized_name
 
     from transformers import AutoConfig
     from train.init_sdar_value_model import _get_value_model
@@ -215,6 +221,10 @@ def main():
     #   Optimizer and LR scheduler   #
     #################################
     optimizer_config = config.optimizer.params
+    use_rb_value_estimator = bool(OmegaConf.select(config, "training.use_rb_value_estimator", default=False))
+    rb_topk_exact = max(1, int(OmegaConf.select(config, "training.rb_topk_exact", default=3)))
+    rb_tail_mass_threshold = float(OmegaConf.select(config, "training.rb_tail_mass_threshold", default=0.1))
+    rb_candidate_chunk_size = max(1, int(OmegaConf.select(config, "training.rb_candidate_chunk_size", default=128)))
 
     # no decay on bias and layernorm and embedding
     no_decay = ["bias", "layer_norm.weight", "mlm_ln.weight", "embeddings.weight"]
@@ -404,6 +414,201 @@ def main():
         A[b, r, :] = 0; A[b, r, r] = 1 
 
         return attn
+
+
+    def build_attention_mask(batch_input_ids):
+        batch_size = batch_input_ids.size(0)
+        attention_mask = basic_block_attention.clone()
+        attention_mask = attention_mask.repeat_interleave(batch_size, dim=0).to(batch_input_ids.device)
+        return process_pad(attention_mask, batch_input_ids)
+
+
+    def compact_value_predictions(raw_values):
+        return torch.cat([raw_values[:, :L0], raw_values[:, L0 + L1 :]], dim=1)
+
+
+    def compute_plain_values(extended_input_ids, p_mask, tok_idx_ext, *, require_grad):
+        attention_mask = build_attention_mask(extended_input_ids)
+        if require_grad:
+            values = value_model(
+                input_ids=extended_input_ids,
+                attention_mask=attention_mask,
+                position_ids=tok_idx_ext,
+            )
+        else:
+            with torch.no_grad():
+                values = value_model(
+                    input_ids=extended_input_ids,
+                    attention_mask=attention_mask,
+                    position_ids=tok_idx_ext,
+                )
+        values = compact_value_predictions(values)
+        return torch.where(p_mask, values, torch.zeros_like(values))
+
+
+    def build_rb_candidate_specs(policy_model, extended_input_ids, p_mask, tok_idx_ext):
+        batch_size, compact_len = p_mask.shape
+        response_mask = p_mask[:, L0:]
+        specs = [None] * batch_size
+
+        selected = torch.nonzero(response_mask, as_tuple=False)
+        if selected.numel() == 0:
+            return specs
+
+        attention_mask = build_attention_mask(extended_input_ids)
+        policy_logits = policy_model(
+            input_ids=extended_input_ids,
+            attention_mask=attention_mask,
+            position_ids=tok_idx_ext,
+        ).logits
+
+        for selected_idx in range(selected.size(0)):
+            row = int(selected[selected_idx, 0].item())
+            tail_pos = int(selected[selected_idx, 1].item())
+            compact_pos = L0 + tail_pos
+            ext_pos = L0 + L1 + tail_pos
+
+            logits = policy_logits[row, ext_pos, :].float()
+            probs = torch.softmax(logits, dim=-1)
+            vocab_size = int(probs.size(0))
+            exact_k = min(rb_topk_exact, vocab_size)
+            top_probs, top_ids = torch.topk(probs, k=exact_k, dim=-1)
+            
+            if top_probs[0].item() >= 0.9:
+                top_probs = top_probs[:1]
+                top_ids = top_ids[:1]
+                tail_mass = 0.0
+            else:
+                tail_mass = float((1.0 - top_probs.sum()).clamp_min(0.0).item())
+
+            compact_positions = []
+            ext_positions = []
+            token_ids = []
+            weights = []
+
+            for token_id, prob in zip(top_ids.tolist(), top_probs.tolist()):
+                if prob <= 0:
+                    continue
+                compact_positions.append(compact_pos)
+                ext_positions.append(ext_pos)
+                token_ids.append(int(token_id))
+                weights.append(float(prob))
+
+            if exact_k < vocab_size and tail_mass > rb_tail_mass_threshold:
+                tail_probs = probs.clone()
+                tail_probs.scatter_(0, top_ids, 0.0)
+                tail_norm = float(tail_probs.sum().item())
+                if tail_norm > 0:
+                    tail_token = int(torch.multinomial(tail_probs / tail_norm, num_samples=1).item())
+                    compact_positions.append(compact_pos)
+                    ext_positions.append(ext_pos)
+                    token_ids.append(tail_token)
+                    weights.append(tail_mass)
+
+            if not compact_positions:
+                continue
+
+            row_spec = specs[row]
+            if row_spec is None:
+                row_spec = {
+                    "compact_positions": [],
+                    "ext_positions": [],
+                    "token_ids": [],
+                    "weights": [],
+                }
+                specs[row] = row_spec
+
+            row_spec["compact_positions"].extend(compact_positions)
+            row_spec["ext_positions"].extend(ext_positions)
+            row_spec["token_ids"].extend(token_ids)
+            row_spec["weights"].extend(weights)
+
+        for row_idx, spec in enumerate(specs):
+            if spec is None:
+                continue
+            specs[row_idx] = {
+                "compact_positions": torch.tensor(spec["compact_positions"], dtype=torch.long),
+                "ext_positions": torch.tensor(spec["ext_positions"], dtype=torch.long),
+                "token_ids": torch.tensor(spec["token_ids"], dtype=torch.long),
+                "weights": torch.tensor(spec["weights"], dtype=torch.float32),
+            }
+
+        return specs
+
+
+    def compute_rb_values_from_specs(extended_input_ids, p_mask, tok_idx_ext, batch_specs, *, require_grad):
+        if not use_rb_value_estimator:
+            return compute_plain_values(extended_input_ids, p_mask, tok_idx_ext, require_grad=require_grad)
+
+        batch_size, compact_len = p_mask.shape
+        device = extended_input_ids.device
+
+        flat_rows = []
+        flat_compact_pos = []
+        flat_ext_pos = []
+        flat_token_ids = []
+        flat_weights = []
+
+        for row_idx, spec in enumerate(batch_specs):
+            if spec is None:
+                continue
+            num_candidates = int(spec["token_ids"].numel())
+            if num_candidates == 0:
+                continue
+            flat_rows.append(torch.full((num_candidates,), row_idx, dtype=torch.long))
+            flat_compact_pos.append(spec["compact_positions"].long())
+            flat_ext_pos.append(spec["ext_positions"].long())
+            flat_token_ids.append(spec["token_ids"].long())
+            flat_weights.append(spec["weights"].float())
+
+        if not flat_rows:
+            return torch.zeros((batch_size, compact_len), device=device, dtype=torch.float32)
+
+        spec_rows = torch.cat(flat_rows, dim=0).to(device)
+        spec_compact_pos = torch.cat(flat_compact_pos, dim=0).to(device)
+        spec_ext_pos = torch.cat(flat_ext_pos, dim=0).to(device)
+        spec_token_ids = torch.cat(flat_token_ids, dim=0).to(device)
+        spec_weights = torch.cat(flat_weights, dim=0).to(device)
+
+        candidate_values = []
+        for start in range(0, spec_rows.size(0), rb_candidate_chunk_size):
+            end = min(start + rb_candidate_chunk_size, spec_rows.size(0))
+            chunk_rows = spec_rows[start:end]
+            chunk_ext_pos = spec_ext_pos[start:end]
+            chunk_compact_pos = spec_compact_pos[start:end]
+            chunk_input_ids = extended_input_ids[chunk_rows].clone()
+            chunk_input_ids[torch.arange(end - start, device=device), chunk_ext_pos] = spec_token_ids[start:end]
+            chunk_tok_idx_ext = tok_idx_ext[chunk_rows]
+            chunk_attention_mask = build_attention_mask(chunk_input_ids)
+            torch.cuda.empty_cache()
+
+            if require_grad:
+                chunk_values = value_model(
+                    input_ids=chunk_input_ids,
+                    attention_mask=chunk_attention_mask,
+                    position_ids=chunk_tok_idx_ext,
+                )
+            else:
+                with torch.no_grad():
+                    chunk_values = value_model(
+                        input_ids=chunk_input_ids,
+                        attention_mask=chunk_attention_mask,
+                        position_ids=chunk_tok_idx_ext,
+                    )
+
+            chunk_values = compact_value_predictions(chunk_values)
+            chunk_values = chunk_values[
+                torch.arange(end - start, device=device),
+                chunk_compact_pos,
+            ]
+            candidate_values.append(chunk_values)
+
+        candidate_values = torch.cat(candidate_values, dim=0)
+        aggregate = torch.zeros(batch_size * compact_len, device=device, dtype=candidate_values.dtype)
+        target_indices = spec_rows * compact_len + spec_compact_pos
+        aggregate.index_add_(0, target_indices, spec_weights.to(candidate_values.dtype) * candidate_values)
+        values = aggregate.view(batch_size, compact_len)
+        return torch.where(p_mask, values, torch.zeros_like(values))
     
 
     
@@ -641,7 +846,27 @@ def main():
             batch_size):
 
         value_model.eval()
-        dl = train_dataloader_lm
+        policy_model = None
+        if use_rb_value_estimator:
+            logger.info(f"Loading policy model for RB value estimator from {policy_pretrained_model}")
+            policy_model = SDARForCausalLM.from_pretrained(
+                policy_pretrained_model,
+                trust_remote_code=True,
+                torch_dtype="auto",
+            )
+            if hasattr(policy_model, "config"):
+                policy_model.config.fuse_cross_entropy = False
+                policy_model.config.use_cache = False
+            policy_model = policy_model.to(accelerator.device)
+            policy_model.eval()
+            for param in policy_model.parameters():
+                param.requires_grad_(False)
+
+        from tqdm.auto import tqdm
+        if accelerator.is_main_process:
+            dl = tqdm(train_dataloader_lm, desc="Computing old values")
+        else:
+            dl = train_dataloader_lm
 
         for batch in dl:
             ids        = batch["ids"]  # (b,)
@@ -649,22 +874,24 @@ def main():
             p_mask = batch["p_mask"].to(accelerator.device)
             tok_idx_ext = batch["tok_idx_ext"].to(accelerator.device)
 
-            B, L = p_mask.shape
-            L0 = start_pos
-            L1 = L - L0
-            device = extended_input_ids.device
-
-            attention_mask = basic_block_attention.clone()
-            attention_mask = attention_mask.repeat_interleave(B, dim=0).to(device)
-            attention_mask = process_pad(attention_mask, extended_input_ids)
-
-            values = value_model(
-                input_ids=extended_input_ids,
-                attention_mask=attention_mask,
-                position_ids=tok_idx_ext
-            )
-            values = torch.cat([values[:, :L0], values[:, L0 + L1 :]], dim=1)  # (B, L0+L1)
-            values = torch.where(p_mask, values, torch.zeros_like(values))
+            if use_rb_value_estimator:
+                batch_specs = build_rb_candidate_specs(policy_model, extended_input_ids, p_mask, tok_idx_ext)
+                values = compute_rb_values_from_specs(
+                    extended_input_ids,
+                    p_mask,
+                    tok_idx_ext,
+                    batch_specs,
+                    require_grad=False,
+                )
+                for local_row, dataset_idx in enumerate(ids.tolist()):
+                    dataset.rb_candidate_specs[dataset_idx] = batch_specs[local_row]
+            else:
+                values = compute_plain_values(
+                    extended_input_ids,
+                    p_mask,
+                    tok_idx_ext,
+                    require_grad=False,
+                )
 
             if accelerator.num_processes > 1:
                 ids_dev   = ids.to(accelerator.device)
@@ -681,6 +908,12 @@ def main():
                 dataset.old_values[idx_cpu] = vals_cpu
             else:
                 dataset.old_values[ids] = values.float().cpu()
+
+        if policy_model is not None:
+            policy_model.cpu()
+            del policy_model
+            if torch.cuda.is_available():
+                torch.cuda.empty_cache()
 
         accelerator.wait_for_everyone()
         value_model.train()
@@ -980,20 +1213,27 @@ def main():
 
 
 
-    def forward_process(extended_input_ids, p_mask, tok_idx_ext, Return, old_values):
+    def forward_process(batch_ids, extended_input_ids, p_mask, tok_idx_ext, Return, old_values):
 
         B, L = p_mask.shape
-        L0    = start_pos
         L1    = L - L0
-        device = extended_input_ids.device
 
-        attention_mask = basic_block_attention.clone()
-        attention_mask = attention_mask.repeat_interleave(B, dim=0).to(device)
-        attention_mask = process_pad(attention_mask, extended_input_ids)
-
-        values = value_model(input_ids = extended_input_ids, attention_mask = attention_mask, position_ids = tok_idx_ext)
-        values = torch.cat([values[:, :L0], values[:, L0 + L1 :]], dim=1)
-        values = torch.where(p_mask, values, torch.zeros_like(values))
+        if use_rb_value_estimator:
+            batch_specs = [dataset_lm.rb_candidate_specs[int(idx)] for idx in batch_ids.tolist()]
+            values = compute_rb_values_from_specs(
+                extended_input_ids,
+                p_mask,
+                tok_idx_ext,
+                batch_specs,
+                require_grad=True,
+            )
+        else:
+            values = compute_plain_values(
+                extended_input_ids,
+                p_mask,
+                tok_idx_ext,
+                require_grad=True,
+            )
 
         v_clipped = old_values + (values - old_values).clamp(-config.training.eps, config.training.eps)
         loss_unclipped = (values - Return) ** 2
@@ -1043,6 +1283,7 @@ def main():
             old_values = dataset_lm.old_values[batch["ids"].cpu()].to(accelerator.device)
 
             loss_lm = forward_process(
+                    batch_ids=batch["ids"],
                     extended_input_ids=extended_input_ids,
                     p_mask=p_mask,
                     tok_idx_ext=tok_idx_ext,

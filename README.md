@@ -117,10 +117,10 @@ print(cleaned_text)
 ```bash
 conda create --name dllm-rl python=3.10
 source activate dllm-rl
-pip install torch==2.6.0
+pip install torch==2.7
 pip install --no-cache-dir \
   https://github.com/Dao-AILab/flash-attention/releases/download/v2.7.4.post1/\
-flash_attn-2.7.4.post1+cu12torch2.6cxx11abiFALSE-cp310-cp310-linux_x86_64.whl
+flash_attn-2.7.4.post1+cu12torch2.7cxx11abiFALSE-cp310-cp310-linux_x86_64.whl
 pip install -r requirements.txt
 # or requirements_v.txt for multimodal settings, see more details in the multimodal section in ./configs
 ```

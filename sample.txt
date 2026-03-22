@@ -1,0 +1,1754 @@
+=== TraDo Diffusion Logits Inspector ===
+Config: /scratch1/zhiyu/code/dLLM-RL/configs/rl_trado.yaml
+Model: Gen-Verse/TraDo-4B-Instruct
+Question source: /scratch1/zhiyu/code/dLLM-RL/data/MATH500.json[3]
+Question: How many positive whole-number divisors does 196 have?
+
+Prompt used by sample/trado_sample.py:
+<|im_start|>user
+How many positive whole-number divisors does 196 have?
+Please reason step by step, and put your final answer within \boxed{}.<|im_end|>
+<|im_start|>assistant
+Sampling params aligned with configs/rl_trado.yaml:
+  block_length=4 denoising_steps=4 temperature=1.0 topk=0 topp=1.0 remasking_strategy=low_confidence_dynamic dynamic_threshold=0.9 max_tokens=32
+
+Initial sequence state:
+  tokenizer_vocab_size=151643
+  prompt_token_count=36
+  num_prefill_tokens=36
+  initial_token_ids_len=36
+  initial_intermediate_block_token_ids=[151669, 151669, 151669, 151669]
+  initial_intermediate_block_tokens=["'<|MASK|>'", "'<|MASK|>'", "'<|MASK|>'", "'<|MASK|>'"]
+  configured block_length=4; actual returned denoise logits rows are probed at runtime
+
+=== Stage 0: Request Construction ===
+Sequence id: 4
+Initial status: WAITING
+Prompt char length: 174
+Prompt token count: 36
+Prompt token ids: [151644, 872, 198, 4340, 1657, 6785, 4361, 25854, 3429, 41214, 1558, 220, 16, 24, 21, 614, 5267, 5501, 2874, 3019, 553, 3019, 11, 323, 2182, 697, 1590, 4226, 2878, 1124, 79075, 46391, 151645, 198, 151644, 77091]
+Prompt tokens: ["'<|im_start|>'", "'user'", "'\\n'", "'How'", "' many'", "' positive'", "' whole'", "'-number'", "' div'", "'isors'", "' does'", "' '", "'1'", "'9'", "'6'", "' have'", "'?\\n'", "'Please'", "' reason'", "' step'", "' by'", "' step'", "','", "' and'", "' put'", "' your'", "' final'", "' answer'", "' within'", "' \\\\'", "'boxed'", "'{}.'", "'<|im_end|>'", "'\\n'", "'<|im_start|>'", "'assistant'"]
+Configured block_length: 4
+Configured denoising_steps: 4
+Transfer schedule per denoise step: [1, 1, 1, 1]
+Prompt split into prefill tokens: 36
+Prefill token ids: [151644, 872, 198, 4340, 1657, 6785, 4361, 25854, 3429, 41214, 1558, 220, 16, 24, 21, 614, 5267, 5501, 2874, 3019, 553, 3019, 11, 323, 2182, 697, 1590, 4226, 2878, 1124, 79075, 46391, 151645, 198, 151644, 77091]
+Prefill tokens: ["'<|im_start|>'", "'user'", "'\\n'", "'How'", "' many'", "' positive'", "' whole'", "'-number'", "' div'", "'isors'", "' does'", "' '", "'1'", "'9'", "'6'", "' have'", "'?\\n'", "'Please'", "' reason'", "' step'", "' by'", "' step'", "','", "' and'", "' put'", "' your'", "' final'", "' answer'", "' within'", "' \\\\'", "'boxed'", "'{}.'", "'<|im_end|>'", "'\\n'", "'<|im_start|>'", "'assistant'"]
+Residual prompt tokens entering first diffusion block: []
+Residual prompt tokens: []
+Initial intermediate block token ids: [151669, 151669, 151669, 151669]
+Initial intermediate block tokens: ["'<|MASK|>'", "'<|MASK|>'", "'<|MASK|>'", "'<|MASK|>'"]
+Sampling: temperature=1.0 top_k=0 top_p=1.0 remasking_strategy=low_confidence_dynamic dynamic_threshold=0.9 max_tokens=32
+
+=== DENOISE STEP 0 ===
+Batched logits shape: (1, 151936)
+Interpretation: [num_active_sequences * rows_per_sequence, vocab_size], inferred rows_per_sequence=1
+
+=== Stage 3: Denoise Before Sampling (step=0) ===
+Sequence id: 4
+Status: PREFILLING
+num_tokens=36 num_prompt_tokens=36 num_completion_tokens=0
+num_cached_tokens=0 num_cached_blocks=0
+block_table=[0]
+current_denoising_step=0 global_denoising_step=0
+intermediate_block_token_ids=[151669, 151669, 151669, 151669]
+intermediate_block_tokens=["'<|MASK|>'", "'<|MASK|>'", "'<|MASK|>'", "'<|MASK|>'"]
+completion_token_ids=[]
+completion_tokens=[]
+
+Sequence 4: block_logits_shape=(1, 151936) block_probs_shape=(1, 151936)
+Observed logits rows (1) differ from configured block_length (4). The analysis follows the actual returned rows.
+Current intermediate block token ids: [151669, 151669, 151669, 151669]
+Current intermediate block tokens: ["'<|MASK|>'", "'<|MASK|>'", "'<|MASK|>'", "'<|MASK|>'"]
+Masked positions this step: [0, 1, 2, 3]
+Remasking strategy=low_confidence_dynamic planned_num_to_transfer=1 dynamic_threshold=0.9
+
+--- seq=4 logits_row=0 covers_block_pos=0,1,2,3 ---
+Top-1    mass: 100.0000%
+Top-5    mass: 100.0000%
+Top-10   mass: 100.0000%
+Top-20   mass: 100.0000%
+Top-50   mass: 100.0000%
+Top-100  mass: 100.0000%
+Top-1000 mass: 100.0000%
+Tokens needed for mass thresholds: 50%->1, 80%->1, 90%->1, 95%->1, 99%->1
+Few-token concentration (90% mass within <= 32 tokens): True
+Top 8 tokens:
+  rank=1  token_id=198     prob=100.0000% token='\n'
+  rank=2  token_id=271     prob=  0.0000% token='\n\n'
+  rank=3  token_id=319     prob=  0.0000% token='\r\n'
+  rank=4  token_id=151643  prob=  0.0000% token='<|endoftext|>'
+  rank=5  token_id=25      prob=  0.0000% token=':'
+  rank=6  token_id=1406    prob=  0.0000% token='\n\n\n'
+  rank=7  token_id=201     prob=  0.0000% token='\r'
+  rank=8  token_id=26809   prob=  0.0000% token='\n \n'
+
+Sequence 4 postprocess update:
+Accepted positions: []
+Accepted token ids: []
+Accepted tokens: []
+Updated intermediate block token ids: [151669, 151669, 151669, 151669]
+Updated intermediate block tokens: ["'<|MASK|>'", "'<|MASK|>'", "'<|MASK|>'", "'<|MASK|>'"]
+current_denoising_step=0 global_denoising_step=0 status=DENOISING
+Stage transition: no new token was accepted in this denoise postprocess step.
+
+=== Stage 4: Denoise After Postprocess (step=0) ===
+Sequence id: 4
+Status: DENOISING
+num_tokens=36 num_prompt_tokens=36 num_completion_tokens=0
+num_cached_tokens=36 num_cached_blocks=0
+block_table=[0]
+current_denoising_step=0 global_denoising_step=0
+intermediate_block_token_ids=[151669, 151669, 151669, 151669]
+intermediate_block_tokens=["'<|MASK|>'", "'<|MASK|>'", "'<|MASK|>'", "'<|MASK|>'"]
+completion_token_ids=[]
+completion_tokens=[]
+
+=== DENOISE STEP 1 ===
+Batched logits shape: (4, 151936)
+Interpretation: [num_active_sequences * rows_per_sequence, vocab_size], inferred rows_per_sequence=4
+
+=== Stage 3: Denoise Before Sampling (step=1) ===
+Sequence id: 4
+Status: DENOISING
+num_tokens=36 num_prompt_tokens=36 num_completion_tokens=0
+num_cached_tokens=36 num_cached_blocks=0
+block_table=[0]
+current_denoising_step=0 global_denoising_step=0
+intermediate_block_token_ids=[151669, 151669, 151669, 151669]
+intermediate_block_tokens=["'<|MASK|>'", "'<|MASK|>'", "'<|MASK|>'", "'<|MASK|>'"]
+completion_token_ids=[]
+completion_tokens=[]
+
+Sequence 4: block_logits_shape=(4, 151936) block_probs_shape=(4, 151936)
+Current intermediate block token ids: [151669, 151669, 151669, 151669]
+Current intermediate block tokens: ["'<|MASK|>'", "'<|MASK|>'", "'<|MASK|>'", "'<|MASK|>'"]
+Masked positions this step: [0, 1, 2, 3]
+Remasking strategy=low_confidence_dynamic planned_num_to_transfer=1 dynamic_threshold=0.9
+
+--- seq=4 logits_row=0 covers_block_pos=0 ---
+Top-1    mass: 100.0000%
+Top-5    mass: 100.0000%
+Top-10   mass: 100.0000%
+Top-20   mass: 100.0000%
+Top-50   mass: 100.0000%
+Top-100  mass: 100.0000%
+Top-1000 mass: 100.0000%
+Tokens needed for mass thresholds: 50%->1, 80%->1, 90%->1, 95%->1, 99%->1
+Few-token concentration (90% mass within <= 32 tokens): True
+Top 8 tokens:
+  rank=1  token_id=198     prob=100.0000% token='\n'
+  rank=2  token_id=271     prob=  0.0000% token='\n\n'
+  rank=3  token_id=151643  prob=  0.0000% token='<|endoftext|>'
+  rank=4  token_id=220     prob=  0.0000% token=' '
+  rank=5  token_id=13      prob=  0.0000% token='.'
+  rank=6  token_id=11      prob=  0.0000% token=','
+  rank=7  token_id=319     prob=  0.0000% token='\r\n'
+  rank=8  token_id=320     prob=  0.0000% token=' ('
+
+--- seq=4 logits_row=1 covers_block_pos=1 ---
+Top-1    mass:  99.5682%
+Top-5    mass:  99.9699%
+Top-10   mass:  99.9878%
+Top-20   mass:  99.9925%
+Top-50   mass:  99.9974%
+Top-100  mass:  99.9987%
+Top-1000 mass:  99.9999%
+Tokens needed for mass thresholds: 50%->1, 80%->1, 90%->1, 95%->1, 99%->1
+Few-token concentration (90% mass within <= 32 tokens): True
+Top 8 tokens:
+  rank=1  token_id=1249    prob= 99.5682% token='To'
+  rank=2  token_id=5338    prob=  0.2468% token='First'
+  rank=3  token_id=2014    prob=  0.1166% token=' To'
+  rank=4  token_id=1654    prob=  0.0260% token='We'
+  rank=5  token_id=785     prob=  0.0123% token='The'
+  rank=6  token_id=10061   prob=  0.0096% token='Let'
+  rank=7  token_id=8304    prob=  0.0045% token='Step'
+  rank=8  token_id=32306   prob=  0.0021% token='Prime'
+
+--- seq=4 logits_row=2 covers_block_pos=2 ---
+Top-1    mass:  55.4347%
+Top-5    mass:  99.9337%
+Top-10   mass:  99.9610%
+Top-20   mass:  99.9767%
+Top-50   mass:  99.9890%
+Top-100  mass:  99.9933%
+Top-1000 mass:  99.9990%
+Tokens needed for mass thresholds: 50%->1, 80%->2, 90%->2, 95%->2, 99%->3
+Few-token concentration (90% mass within <= 32 tokens): True
+Top 8 tokens:
+  rank=1  token_id=8253    prob= 55.4347% token=' determine'
+  rank=2  token_id=7071    prob= 43.1726% token=' figure'
+  rank=3  token_id=1477    prob=  1.3037% token=' find'
+  rank=4  token_id=11625   prob=  0.0128% token=' solve'
+  rank=5  token_id=11      prob=  0.0100% token=','
+  rank=6  token_id=700     prob=  0.0100% token=' out'
+  rank=7  token_id=594     prob=  0.0053% token="'s"
+  rank=8  token_id=10838   prob=  0.0047% token=' determined'
+
+--- seq=4 logits_row=3 covers_block_pos=3 ---
+Top-1    mass:  79.9152%
+Top-5    mass:  99.9763%
+Top-10   mass:  99.9915%
+Top-20   mass:  99.9951%
+Top-50   mass:  99.9979%
+Top-100  mass:  99.9989%
+Top-1000 mass:  99.9999%
+Tokens needed for mass thresholds: 50%->1, 80%->2, 90%->2, 95%->2, 99%->3
+Few-token concentration (90% mass within <= 32 tokens): True
+Top 8 tokens:
+  rank=1  token_id=700     prob= 79.9152% token=' out'
+  rank=2  token_id=279     prob= 17.8315% token=' the'
+  rank=3  token_id=1246    prob=  1.8794% token=' how'
+  rank=4  token_id=8253    prob=  0.3266% token=' determine'
+  rank=5  token_id=7071    prob=  0.0237% token=' figure'
+  rank=6  token_id=1477    prob=  0.0112% token=' find'
+  rank=7  token_id=311     prob=  0.0013% token=' to'
+  rank=8  token_id=25597   prob=  0.0010% token=' determining'
+
+Sequence 4 postprocess update:
+Accepted positions: [0, 1]
+Accepted token ids: [198, 1249]
+Accepted tokens: ["'\\n'", "'To'"]
+Updated intermediate block token ids: [198, 1249, 151669, 151669]
+Updated intermediate block tokens: ["'\\n'", "'To'", "'<|MASK|>'", "'<|MASK|>'"]
+current_denoising_step=1 global_denoising_step=1 status=DENOISING
+
+=== Stage 4: Denoise After Postprocess (step=1) ===
+Sequence id: 4
+Status: DENOISING
+num_tokens=36 num_prompt_tokens=36 num_completion_tokens=0
+num_cached_tokens=36 num_cached_blocks=0
+block_table=[0]
+current_denoising_step=1 global_denoising_step=1
+intermediate_block_token_ids=[198, 1249, 151669, 151669]
+intermediate_block_tokens=["'\\n'", "'To'", "'<|MASK|>'", "'<|MASK|>'"]
+completion_token_ids=[]
+completion_tokens=[]
+
+=== DENOISE STEP 2 ===
+Batched logits shape: (4, 151936)
+Interpretation: [num_active_sequences * rows_per_sequence, vocab_size], inferred rows_per_sequence=4
+
+=== Stage 3: Denoise Before Sampling (step=2) ===
+Sequence id: 4
+Status: DENOISING
+num_tokens=36 num_prompt_tokens=36 num_completion_tokens=0
+num_cached_tokens=36 num_cached_blocks=0
+block_table=[0]
+current_denoising_step=1 global_denoising_step=1
+intermediate_block_token_ids=[198, 1249, 151669, 151669]
+intermediate_block_tokens=["'\\n'", "'To'", "'<|MASK|>'", "'<|MASK|>'"]
+completion_token_ids=[]
+completion_tokens=[]
+
+Sequence 4: block_logits_shape=(4, 151936) block_probs_shape=(4, 151936)
+Current intermediate block token ids: [198, 1249, 151669, 151669]
+Current intermediate block tokens: ["'\\n'", "'To'", "'<|MASK|>'", "'<|MASK|>'"]
+Masked positions this step: [2, 3]
+Remasking strategy=low_confidence_dynamic planned_num_to_transfer=1 dynamic_threshold=0.9
+
+--- seq=4 logits_row=0 covers_block_pos=2 ---
+Top-1    mass:  99.9964%
+Top-5    mass: 100.0000%
+Top-10   mass: 100.0000%
+Top-20   mass: 100.0000%
+Top-50   mass: 100.0000%
+Top-100  mass: 100.0000%
+Top-1000 mass: 100.0000%
+Tokens needed for mass thresholds: 50%->1, 80%->1, 90%->1, 95%->1, 99%->1
+Few-token concentration (90% mass within <= 32 tokens): True
+Top 8 tokens:
+  rank=1  token_id=1249    prob= 99.9964% token='To'
+  rank=2  token_id=5338    prob=  0.0035% token='First'
+  rank=3  token_id=1654    prob=  0.0000% token='We'
+  rank=4  token_id=22043   prob=  0.0000% token='Given'
+  rank=5  token_id=14085   prob=  0.0000% token='$$'
+  rank=6  token_id=785     prob=  0.0000% token='The'
+  rank=7  token_id=24617   prob=  0.0000% token='Starting'
+  rank=8  token_id=1986    prob=  0.0000% token='This'
+
+--- seq=4 logits_row=1 covers_block_pos=3 ---
+Top-1    mass:  73.0988%
+Top-5    mass:  99.9967%
+Top-10   mass:  99.9986%
+Top-20   mass:  99.9992%
+Top-50   mass:  99.9995%
+Top-100  mass:  99.9997%
+Top-1000 mass: 100.0000%
+Tokens needed for mass thresholds: 50%->1, 80%->2, 90%->2, 95%->2, 99%->2
+Few-token concentration (90% mass within <= 32 tokens): True
+Top 8 tokens:
+  rank=1  token_id=7071    prob= 73.0988% token=' figure'
+  rank=2  token_id=8253    prob= 26.8916% token=' determine'
+  rank=3  token_id=12396   prob=  0.0043% token=' figures'
+  rank=4  token_id=10838   prob=  0.0014% token=' determined'
+  rank=5  token_id=1477    prob=  0.0007% token=' find'
+  rank=6  token_id=29901   prob=  0.0007% token=' Determine'
+  rank=7  token_id=17781   prob=  0.0006% token='figure'
+  rank=8  token_id=19037   prob=  0.0002% token=' Figure'
+
+Sequence 4 postprocess update:
+Accepted positions: [3]
+Accepted token ids: [700]
+Accepted tokens: ["' out'"]
+Updated intermediate block token ids: [198, 1249, 151669, 700]
+Updated intermediate block tokens: ["'\\n'", "'To'", "'<|MASK|>'", "' out'"]
+current_denoising_step=2 global_denoising_step=2 status=DENOISING
+
+=== Stage 4: Denoise After Postprocess (step=2) ===
+Sequence id: 4
+Status: DENOISING
+num_tokens=36 num_prompt_tokens=36 num_completion_tokens=0
+num_cached_tokens=36 num_cached_blocks=0
+block_table=[0]
+current_denoising_step=2 global_denoising_step=2
+intermediate_block_token_ids=[198, 1249, 151669, 700]
+intermediate_block_tokens=["'\\n'", "'To'", "'<|MASK|>'", "' out'"]
+completion_token_ids=[]
+completion_tokens=[]
+
+=== DENOISE STEP 3 ===
+Batched logits shape: (4, 151936)
+Interpretation: [num_active_sequences * rows_per_sequence, vocab_size], inferred rows_per_sequence=4
+
+=== Stage 3: Denoise Before Sampling (step=3) ===
+Sequence id: 4
+Status: DENOISING
+num_tokens=36 num_prompt_tokens=36 num_completion_tokens=0
+num_cached_tokens=36 num_cached_blocks=0
+block_table=[0]
+current_denoising_step=2 global_denoising_step=2
+intermediate_block_token_ids=[198, 1249, 151669, 700]
+intermediate_block_tokens=["'\\n'", "'To'", "'<|MASK|>'", "' out'"]
+completion_token_ids=[]
+completion_tokens=[]
+
+Sequence 4: block_logits_shape=(4, 151936) block_probs_shape=(4, 151936)
+Current intermediate block token ids: [198, 1249, 151669, 700]
+Current intermediate block tokens: ["'\\n'", "'To'", "'<|MASK|>'", "' out'"]
+Masked positions this step: [2]
+Remasking strategy=low_confidence_dynamic planned_num_to_transfer=1 dynamic_threshold=0.9
+
+--- seq=4 logits_row=0 covers_block_pos=2 ---
+Top-1    mass:  99.9983%
+Top-5    mass: 100.0000%
+Top-10   mass: 100.0000%
+Top-20   mass: 100.0000%
+Top-50   mass: 100.0000%
+Top-100  mass: 100.0000%
+Top-1000 mass: 100.0000%
+Tokens needed for mass thresholds: 50%->1, 80%->1, 90%->1, 95%->1, 99%->1
+Few-token concentration (90% mass within <= 32 tokens): True
+Top 8 tokens:
+  rank=1  token_id=1249    prob= 99.9983% token='To'
+  rank=2  token_id=5338    prob=  0.0017% token='First'
+  rank=3  token_id=1654    prob=  0.0000% token='We'
+  rank=4  token_id=22043   prob=  0.0000% token='Given'
+  rank=5  token_id=14085   prob=  0.0000% token='$$'
+  rank=6  token_id=785     prob=  0.0000% token='The'
+  rank=7  token_id=24617   prob=  0.0000% token='Starting'
+  rank=8  token_id=1986    prob=  0.0000% token='This'
+
+Sequence 4 postprocess update:
+Accepted positions: [2]
+Accepted token ids: [7071]
+Accepted tokens: ["' figure'"]
+Updated intermediate block token ids: [198, 1249, 7071, 700]
+Updated intermediate block tokens: ["'\\n'", "'To'", "' figure'", "' out'"]
+current_denoising_step=3 global_denoising_step=3 status=SAVING
+Stage transition: current block is fully denoised and will be committed on the next scheduler cycle.
+
+=== Stage 4: Denoise After Postprocess (step=3) ===
+Sequence id: 4
+Status: SAVING
+num_tokens=36 num_prompt_tokens=36 num_completion_tokens=0
+num_cached_tokens=36 num_cached_blocks=0
+block_table=[0]
+current_denoising_step=3 global_denoising_step=3
+intermediate_block_token_ids=[198, 1249, 7071, 700]
+intermediate_block_tokens=["'\\n'", "'To'", "' figure'", "' out'"]
+completion_token_ids=[]
+completion_tokens=[]
+
+=== DENOISE STEP 4 ===
+Batched logits shape: (4, 151936)
+Interpretation: [num_active_sequences * rows_per_sequence, vocab_size], inferred rows_per_sequence=4
+
+=== Stage 3: Denoise Before Sampling (step=4) ===
+Sequence id: 4
+Status: SAVING
+num_tokens=36 num_prompt_tokens=36 num_completion_tokens=0
+num_cached_tokens=36 num_cached_blocks=0
+block_table=[0]
+current_denoising_step=3 global_denoising_step=3
+intermediate_block_token_ids=[198, 1249, 7071, 700]
+intermediate_block_tokens=["'\\n'", "'To'", "' figure'", "' out'"]
+completion_token_ids=[]
+completion_tokens=[]
+
+Sequence 4: block_logits_shape=(4, 151936) block_probs_shape=(4, 151936)
+Current intermediate block token ids: [198, 1249, 7071, 700]
+Current intermediate block tokens: ["'\\n'", "'To'", "' figure'", "' out'"]
+Masked positions this step: []
+Remasking strategy=low_confidence_dynamic planned_num_to_transfer=1 dynamic_threshold=0.9
+
+Sequence 4 postprocess update:
+Accepted positions: [0, 1, 2, 3]
+Accepted token ids: [151669, 151669, 151669, 151669]
+Accepted tokens: ["'<|MASK|>'", "'<|MASK|>'", "'<|MASK|>'", "'<|MASK|>'"]
+Updated intermediate block token ids: [151669, 151669, 151669, 151669]
+Updated intermediate block tokens: ["'<|MASK|>'", "'<|MASK|>'", "'<|MASK|>'", "'<|MASK|>'"]
+current_denoising_step=0 global_denoising_step=3 status=DENOISING
+
+=== Stage 4: Denoise After Postprocess (step=4) ===
+Sequence id: 4
+Status: DENOISING
+num_tokens=40 num_prompt_tokens=36 num_completion_tokens=4
+num_cached_tokens=36 num_cached_blocks=0
+block_table=[0]
+current_denoising_step=0 global_denoising_step=3
+intermediate_block_token_ids=[151669, 151669, 151669, 151669]
+intermediate_block_tokens=["'<|MASK|>'", "'<|MASK|>'", "'<|MASK|>'", "'<|MASK|>'"]
+completion_token_ids=[198, 1249, 7071, 700]
+completion_tokens=["'\\n'", "'To'", "' figure'", "' out'"]
+
+=== DENOISE STEP 5 ===
+Batched logits shape: (4, 151936)
+Interpretation: [num_active_sequences * rows_per_sequence, vocab_size], inferred rows_per_sequence=4
+
+=== Stage 3: Denoise Before Sampling (step=5) ===
+Sequence id: 4
+Status: DENOISING
+num_tokens=40 num_prompt_tokens=36 num_completion_tokens=4
+num_cached_tokens=36 num_cached_blocks=0
+block_table=[0]
+current_denoising_step=0 global_denoising_step=3
+intermediate_block_token_ids=[151669, 151669, 151669, 151669]
+intermediate_block_tokens=["'<|MASK|>'", "'<|MASK|>'", "'<|MASK|>'", "'<|MASK|>'"]
+completion_token_ids=[198, 1249, 7071, 700]
+completion_tokens=["'\\n'", "'To'", "' figure'", "' out'"]
+
+Sequence 4: block_logits_shape=(4, 151936) block_probs_shape=(4, 151936)
+Current intermediate block token ids: [151669, 151669, 151669, 151669]
+Current intermediate block tokens: ["'<|MASK|>'", "'<|MASK|>'", "'<|MASK|>'", "'<|MASK|>'"]
+Masked positions this step: [0, 1, 2, 3]
+Remasking strategy=low_confidence_dynamic planned_num_to_transfer=1 dynamic_threshold=0.9
+
+--- seq=4 logits_row=0 covers_block_pos=0 ---
+Top-1    mass: 100.0000%
+Top-5    mass: 100.0000%
+Top-10   mass: 100.0000%
+Top-20   mass: 100.0000%
+Top-50   mass: 100.0000%
+Top-100  mass: 100.0000%
+Top-1000 mass: 100.0000%
+Tokens needed for mass thresholds: 50%->1, 80%->1, 90%->1, 95%->1, 99%->1
+Few-token concentration (90% mass within <= 32 tokens): True
+Top 8 tokens:
+  rank=1  token_id=279     prob=100.0000% token=' the'
+  rank=2  token_id=1246    prob=  0.0000% token=' how'
+  rank=3  token_id=264     prob=  0.0000% token=' a'
+  rank=4  token_id=1372    prob=  0.0000% token=' number'
+  rank=5  token_id=1782    prob=  0.0000% token='the'
+  rank=6  token_id=419     prob=  0.0000% token=' this'
+  rank=7  token_id=678     prob=  0.0000% token=' all'
+  rank=8  token_id=429     prob=  0.0000% token=' that'
+
+--- seq=4 logits_row=1 covers_block_pos=1 ---
+Top-1    mass: 100.0000%
+Top-5    mass: 100.0000%
+Top-10   mass: 100.0000%
+Top-20   mass: 100.0000%
+Top-50   mass: 100.0000%
+Top-100  mass: 100.0000%
+Top-1000 mass: 100.0000%
+Tokens needed for mass thresholds: 50%->1, 80%->1, 90%->1, 95%->1, 99%->1
+Few-token concentration (90% mass within <= 32 tokens): True
+Top 8 tokens:
+  rank=1  token_id=1372    prob=100.0000% token=' number'
+  rank=2  token_id=2790    prob=  0.0000% token=' total'
+  rank=3  token_id=4082    prob=  0.0000% token='number'
+  rank=4  token_id=12194   prob=  0.0000% token=' quantity'
+  rank=5  token_id=14341   prob=  0.0000% token='.number'
+  rank=6  token_id=1657    prob=  0.0000% token=' many'
+  rank=7  token_id=57135   prob=  0.0000% token='\tnumber'
+  rank=8  token_id=3311    prob=  0.0000% token=' amount'
+
+--- seq=4 logits_row=2 covers_block_pos=2 ---
+Top-1    mass: 100.0000%
+Top-5    mass: 100.0000%
+Top-10   mass: 100.0000%
+Top-20   mass: 100.0000%
+Top-50   mass: 100.0000%
+Top-100  mass: 100.0000%
+Top-1000 mass: 100.0000%
+Tokens needed for mass thresholds: 50%->1, 80%->1, 90%->1, 95%->1, 99%->1
+Few-token concentration (90% mass within <= 32 tokens): True
+Top 8 tokens:
+  rank=1  token_id=315     prob=100.0000% token=' of'
+  rank=2  token_id=6785    prob=  0.0000% token=' positive'
+  rank=3  token_id=1372    prob=  0.0000% token=' number'
+  rank=4  token_id=369     prob=  0.0000% token=' for'
+  rank=5  token_id=476     prob=  0.0000% token=' or'
+  rank=6  token_id=311     prob=  0.0000% token=' to'
+  rank=7  token_id=3575    prob=  0.0000% token='_of'
+  rank=8  token_id=389     prob=  0.0000% token=' on'
+
+--- seq=4 logits_row=3 covers_block_pos=3 ---
+Top-1    mass:  99.9904%
+Top-5    mass: 100.0000%
+Top-10   mass: 100.0000%
+Top-20   mass: 100.0000%
+Top-50   mass: 100.0000%
+Top-100  mass: 100.0000%
+Top-1000 mass: 100.0000%
+Tokens needed for mass thresholds: 50%->1, 80%->1, 90%->1, 95%->1, 99%->1
+Few-token concentration (90% mass within <= 32 tokens): True
+Top 8 tokens:
+  rank=1  token_id=6785    prob= 99.9904% token=' positive'
+  rank=2  token_id=4361    prob=  0.0096% token=' whole'
+  rank=3  token_id=315     prob=  0.0000% token=' of'
+  rank=4  token_id=3429    prob=  0.0000% token=' div'
+  rank=5  token_id=30487   prob=  0.0000% token='positive'
+  rank=6  token_id=12460   prob=  0.0000% token=' distinct'
+  rank=7  token_id=1133    prob=  0.0000% token=' pos'
+  rank=8  token_id=8225    prob=  0.0000% token=' negative'
+
+Sequence 4 postprocess update:
+Accepted positions: [0, 1, 2, 3]
+Accepted token ids: [279, 1372, 315, 6785]
+Accepted tokens: ["' the'", "' number'", "' of'", "' positive'"]
+Updated intermediate block token ids: [279, 1372, 315, 6785]
+Updated intermediate block tokens: ["' the'", "' number'", "' of'", "' positive'"]
+current_denoising_step=1 global_denoising_step=4 status=SAVING
+Stage transition: current block is fully denoised and will be committed on the next scheduler cycle.
+
+=== Stage 4: Denoise After Postprocess (step=5) ===
+Sequence id: 4
+Status: SAVING
+num_tokens=40 num_prompt_tokens=36 num_completion_tokens=4
+num_cached_tokens=36 num_cached_blocks=0
+block_table=[0]
+current_denoising_step=1 global_denoising_step=4
+intermediate_block_token_ids=[279, 1372, 315, 6785]
+intermediate_block_tokens=["' the'", "' number'", "' of'", "' positive'"]
+completion_token_ids=[198, 1249, 7071, 700]
+completion_tokens=["'\\n'", "'To'", "' figure'", "' out'"]
+
+=== DENOISE STEP 6 ===
+Batched logits shape: (4, 151936)
+Interpretation: [num_active_sequences * rows_per_sequence, vocab_size], inferred rows_per_sequence=4
+
+=== Stage 3: Denoise Before Sampling (step=6) ===
+Sequence id: 4
+Status: SAVING
+num_tokens=40 num_prompt_tokens=36 num_completion_tokens=4
+num_cached_tokens=36 num_cached_blocks=0
+block_table=[0]
+current_denoising_step=1 global_denoising_step=4
+intermediate_block_token_ids=[279, 1372, 315, 6785]
+intermediate_block_tokens=["' the'", "' number'", "' of'", "' positive'"]
+completion_token_ids=[198, 1249, 7071, 700]
+completion_tokens=["'\\n'", "'To'", "' figure'", "' out'"]
+
+Sequence 4: block_logits_shape=(4, 151936) block_probs_shape=(4, 151936)
+Current intermediate block token ids: [279, 1372, 315, 6785]
+Current intermediate block tokens: ["' the'", "' number'", "' of'", "' positive'"]
+Masked positions this step: []
+Remasking strategy=low_confidence_dynamic planned_num_to_transfer=1 dynamic_threshold=0.9
+
+Sequence 4 postprocess update:
+Accepted positions: [0, 1, 2, 3]
+Accepted token ids: [151669, 151669, 151669, 151669]
+Accepted tokens: ["'<|MASK|>'", "'<|MASK|>'", "'<|MASK|>'", "'<|MASK|>'"]
+Updated intermediate block token ids: [151669, 151669, 151669, 151669]
+Updated intermediate block tokens: ["'<|MASK|>'", "'<|MASK|>'", "'<|MASK|>'", "'<|MASK|>'"]
+current_denoising_step=0 global_denoising_step=4 status=DENOISING
+
+=== Stage 4: Denoise After Postprocess (step=6) ===
+Sequence id: 4
+Status: DENOISING
+num_tokens=44 num_prompt_tokens=36 num_completion_tokens=8
+num_cached_tokens=36 num_cached_blocks=0
+block_table=[0]
+current_denoising_step=0 global_denoising_step=4
+intermediate_block_token_ids=[151669, 151669, 151669, 151669]
+intermediate_block_tokens=["'<|MASK|>'", "'<|MASK|>'", "'<|MASK|>'", "'<|MASK|>'"]
+completion_token_ids=[198, 1249, 7071, 700, 279, 1372, 315, 6785]
+completion_tokens=["'\\n'", "'To'", "' figure'", "' out'", "' the'", "' number'", "' of'", "' positive'"]
+
+=== DENOISE STEP 7 ===
+Batched logits shape: (4, 151936)
+Interpretation: [num_active_sequences * rows_per_sequence, vocab_size], inferred rows_per_sequence=4
+
+=== Stage 3: Denoise Before Sampling (step=7) ===
+Sequence id: 4
+Status: DENOISING
+num_tokens=44 num_prompt_tokens=36 num_completion_tokens=8
+num_cached_tokens=36 num_cached_blocks=0
+block_table=[0]
+current_denoising_step=0 global_denoising_step=4
+intermediate_block_token_ids=[151669, 151669, 151669, 151669]
+intermediate_block_tokens=["'<|MASK|>'", "'<|MASK|>'", "'<|MASK|>'", "'<|MASK|>'"]
+completion_token_ids=[198, 1249, 7071, 700, 279, 1372, 315, 6785]
+completion_tokens=["'\\n'", "'To'", "' figure'", "' out'", "' the'", "' number'", "' of'", "' positive'"]
+
+Sequence 4: block_logits_shape=(4, 151936) block_probs_shape=(4, 151936)
+Current intermediate block token ids: [151669, 151669, 151669, 151669]
+Current intermediate block tokens: ["'<|MASK|>'", "'<|MASK|>'", "'<|MASK|>'", "'<|MASK|>'"]
+Masked positions this step: [0, 1, 2, 3]
+Remasking strategy=low_confidence_dynamic planned_num_to_transfer=1 dynamic_threshold=0.9
+
+--- seq=4 logits_row=0 covers_block_pos=0 ---
+Top-1    mass: 100.0000%
+Top-5    mass: 100.0000%
+Top-10   mass: 100.0000%
+Top-20   mass: 100.0000%
+Top-50   mass: 100.0000%
+Top-100  mass: 100.0000%
+Top-1000 mass: 100.0000%
+Tokens needed for mass thresholds: 50%->1, 80%->1, 90%->1, 95%->1, 99%->1
+Few-token concentration (90% mass within <= 32 tokens): True
+Top 8 tokens:
+  rank=1  token_id=4361    prob=100.0000% token=' whole'
+  rank=2  token_id=66633   prob=  0.0000% token='whole'
+  rank=3  token_id=3429    prob=  0.0000% token=' div'
+  rank=4  token_id=420     prob=  0.0000% token=' wh'
+  rank=5  token_id=4453    prob=  0.0000% token=' entire'
+  rank=6  token_id=40493   prob=  0.0000% token=' Whole'
+  rank=7  token_id=90582   prob=  0.0000% token='Whole'
+  rank=8  token_id=7546    prob=  0.0000% token=' integer'
+
+--- seq=4 logits_row=1 covers_block_pos=1 ---
+Top-1    mass:  99.9999%
+Top-5    mass: 100.0000%
+Top-10   mass: 100.0000%
+Top-20   mass: 100.0000%
+Top-50   mass: 100.0000%
+Top-100  mass: 100.0000%
+Top-1000 mass: 100.0000%
+Tokens needed for mass thresholds: 50%->1, 80%->1, 90%->1, 95%->1, 99%->1
+Few-token concentration (90% mass within <= 32 tokens): True
+Top 8 tokens:
+  rank=1  token_id=25854   prob= 99.9999% token='-number'
+  rank=2  token_id=1372    prob=  0.0001% token=' number'
+  rank=3  token_id=32785   prob=  0.0000% token='-div'
+  rank=4  token_id=5500    prob=  0.0000% token='_number'
+  rank=5  token_id=3429    prob=  0.0000% token=' div'
+  rank=6  token_id=31194   prob=  0.0000% token='-num'
+  rank=7  token_id=48342   prob=  0.0000% token='-digit'
+  rank=8  token_id=4082    prob=  0.0000% token='number'
+
+--- seq=4 logits_row=2 covers_block_pos=2 ---
+Top-1    mass:  99.9953%
+Top-5    mass: 100.0000%
+Top-10   mass: 100.0000%
+Top-20   mass: 100.0000%
+Top-50   mass: 100.0000%
+Top-100  mass: 100.0000%
+Top-1000 mass: 100.0000%
+Tokens needed for mass thresholds: 50%->1, 80%->1, 90%->1, 95%->1, 99%->1
+Few-token concentration (90% mass within <= 32 tokens): True
+Top 8 tokens:
+  rank=1  token_id=3429    prob= 99.9953% token=' div'
+  rank=2  token_id=41214   prob=  0.0045% token='isors'
+  rank=3  token_id=611     prob=  0.0001% token='div'
+  rank=4  token_id=315     prob=  0.0000% token=' of'
+  rank=5  token_id=49368   prob=  0.0000% token=' divis'
+  rank=6  token_id=16268   prob=  0.0000% token='.div'
+  rank=7  token_id=38291   prob=  0.0000% token='(div'
+  rank=8  token_id=9363    prob=  0.0000% token=' factors'
+
+--- seq=4 logits_row=3 covers_block_pos=3 ---
+Top-1    mass:  99.9998%
+Top-5    mass: 100.0000%
+Top-10   mass: 100.0000%
+Top-20   mass: 100.0000%
+Top-50   mass: 100.0000%
+Top-100  mass: 100.0000%
+Top-1000 mass: 100.0000%
+Tokens needed for mass thresholds: 50%->1, 80%->1, 90%->1, 95%->1, 99%->1
+Few-token concentration (90% mass within <= 32 tokens): True
+Top 8 tokens:
+  rank=1  token_id=41214   prob= 99.9998% token='isors'
+  rank=2  token_id=315     prob=  0.0002% token=' of'
+  rank=3  token_id=2973    prob=  0.0000% token='ators'
+  rank=4  token_id=9363    prob=  0.0000% token=' factors'
+  rank=5  token_id=3429    prob=  0.0000% token=' div'
+  rank=6  token_id=12230   prob=  0.0000% token='izers'
+  rank=7  token_id=21161   prob=  0.0000% token='actors'
+  rank=8  token_id=11905   prob=  0.0000% token='itors'
+
+Sequence 4 postprocess update:
+Accepted positions: [0, 1, 2, 3]
+Accepted token ids: [4361, 25854, 3429, 41214]
+Accepted tokens: ["' whole'", "'-number'", "' div'", "'isors'"]
+Updated intermediate block token ids: [4361, 25854, 3429, 41214]
+Updated intermediate block tokens: ["' whole'", "'-number'", "' div'", "'isors'"]
+current_denoising_step=1 global_denoising_step=5 status=SAVING
+Stage transition: current block is fully denoised and will be committed on the next scheduler cycle.
+
+=== Stage 4: Denoise After Postprocess (step=7) ===
+Sequence id: 4
+Status: SAVING
+num_tokens=44 num_prompt_tokens=36 num_completion_tokens=8
+num_cached_tokens=36 num_cached_blocks=0
+block_table=[0]
+current_denoising_step=1 global_denoising_step=5
+intermediate_block_token_ids=[4361, 25854, 3429, 41214]
+intermediate_block_tokens=["' whole'", "'-number'", "' div'", "'isors'"]
+completion_token_ids=[198, 1249, 7071, 700, 279, 1372, 315, 6785]
+completion_tokens=["'\\n'", "'To'", "' figure'", "' out'", "' the'", "' number'", "' of'", "' positive'"]
+
+=== DENOISE STEP 8 ===
+Batched logits shape: (4, 151936)
+Interpretation: [num_active_sequences * rows_per_sequence, vocab_size], inferred rows_per_sequence=4
+
+=== Stage 3: Denoise Before Sampling (step=8) ===
+Sequence id: 4
+Status: SAVING
+num_tokens=44 num_prompt_tokens=36 num_completion_tokens=8
+num_cached_tokens=36 num_cached_blocks=0
+block_table=[0]
+current_denoising_step=1 global_denoising_step=5
+intermediate_block_token_ids=[4361, 25854, 3429, 41214]
+intermediate_block_tokens=["' whole'", "'-number'", "' div'", "'isors'"]
+completion_token_ids=[198, 1249, 7071, 700, 279, 1372, 315, 6785]
+completion_tokens=["'\\n'", "'To'", "' figure'", "' out'", "' the'", "' number'", "' of'", "' positive'"]
+
+Sequence 4: block_logits_shape=(4, 151936) block_probs_shape=(4, 151936)
+Current intermediate block token ids: [4361, 25854, 3429, 41214]
+Current intermediate block tokens: ["' whole'", "'-number'", "' div'", "'isors'"]
+Masked positions this step: []
+Remasking strategy=low_confidence_dynamic planned_num_to_transfer=1 dynamic_threshold=0.9
+
+Sequence 4 postprocess update:
+Accepted positions: [0, 1, 2, 3]
+Accepted token ids: [151669, 151669, 151669, 151669]
+Accepted tokens: ["'<|MASK|>'", "'<|MASK|>'", "'<|MASK|>'", "'<|MASK|>'"]
+Updated intermediate block token ids: [151669, 151669, 151669, 151669]
+Updated intermediate block tokens: ["'<|MASK|>'", "'<|MASK|>'", "'<|MASK|>'", "'<|MASK|>'"]
+current_denoising_step=0 global_denoising_step=5 status=DENOISING
+
+=== Stage 4: Denoise After Postprocess (step=8) ===
+Sequence id: 4
+Status: DENOISING
+num_tokens=48 num_prompt_tokens=36 num_completion_tokens=12
+num_cached_tokens=36 num_cached_blocks=0
+block_table=[0]
+current_denoising_step=0 global_denoising_step=5
+intermediate_block_token_ids=[151669, 151669, 151669, 151669]
+intermediate_block_tokens=["'<|MASK|>'", "'<|MASK|>'", "'<|MASK|>'", "'<|MASK|>'"]
+completion_token_ids=[198, 1249, 7071, 700, 279, 1372, 315, 6785, 4361, 25854, 3429, 41214]
+completion_tokens=["'\\n'", "'To'", "' figure'", "' out'", "' the'", "' number'", "' of'", "' positive'", "' whole'", "'-number'", "' div'", "'isors'"]
+
+=== DENOISE STEP 9 ===
+Batched logits shape: (4, 151936)
+Interpretation: [num_active_sequences * rows_per_sequence, vocab_size], inferred rows_per_sequence=4
+
+=== Stage 3: Denoise Before Sampling (step=9) ===
+Sequence id: 4
+Status: DENOISING
+num_tokens=48 num_prompt_tokens=36 num_completion_tokens=12
+num_cached_tokens=36 num_cached_blocks=0
+block_table=[0]
+current_denoising_step=0 global_denoising_step=5
+intermediate_block_token_ids=[151669, 151669, 151669, 151669]
+intermediate_block_tokens=["'<|MASK|>'", "'<|MASK|>'", "'<|MASK|>'", "'<|MASK|>'"]
+completion_token_ids=[198, 1249, 7071, 700, 279, 1372, 315, 6785, 4361, 25854, 3429, 41214]
+completion_tokens=["'\\n'", "'To'", "' figure'", "' out'", "' the'", "' number'", "' of'", "' positive'", "' whole'", "'-number'", "' div'", "'isors'"]
+
+Sequence 4: block_logits_shape=(4, 151936) block_probs_shape=(4, 151936)
+Current intermediate block token ids: [151669, 151669, 151669, 151669]
+Current intermediate block tokens: ["'<|MASK|>'", "'<|MASK|>'", "'<|MASK|>'", "'<|MASK|>'"]
+Masked positions this step: [0, 1, 2, 3]
+Remasking strategy=low_confidence_dynamic planned_num_to_transfer=1 dynamic_threshold=0.9
+
+--- seq=4 logits_row=0 covers_block_pos=0 ---
+Top-1    mass: 100.0000%
+Top-5    mass: 100.0000%
+Top-10   mass: 100.0000%
+Top-20   mass: 100.0000%
+Top-50   mass: 100.0000%
+Top-100  mass: 100.0000%
+Top-1000 mass: 100.0000%
+Tokens needed for mass thresholds: 50%->1, 80%->1, 90%->1, 95%->1, 99%->1
+Few-token concentration (90% mass within <= 32 tokens): True
+Top 8 tokens:
+  rank=1  token_id=315     prob=100.0000% token=' of'
+  rank=2  token_id=369     prob=  0.0000% token=' for'
+  rank=3  token_id=429     prob=  0.0000% token=' that'
+  rank=4  token_id=304     prob=  0.0000% token=' in'
+  rank=5  token_id=311     prob=  0.0000% token=' to'
+  rank=6  token_id=389     prob=  0.0000% token=' on'
+  rank=7  token_id=504     prob=  0.0000% token=' from'
+  rank=8  token_id=3575    prob=  0.0000% token='_of'
+
+--- seq=4 logits_row=1 covers_block_pos=1 ---
+Top-1    mass:  99.9982%
+Top-5    mass: 100.0000%
+Top-10   mass: 100.0000%
+Top-20   mass: 100.0000%
+Top-50   mass: 100.0000%
+Top-100  mass: 100.0000%
+Top-1000 mass: 100.0000%
+Tokens needed for mass thresholds: 50%->1, 80%->1, 90%->1, 95%->1, 99%->1
+Few-token concentration (90% mass within <= 32 tokens): True
+Top 8 tokens:
+  rank=1  token_id=220     prob= 99.9982% token=' '
+  rank=2  token_id=400     prob=  0.0017% token=' $'
+  rank=3  token_id=279     prob=  0.0001% token=' the'
+  rank=4  token_id=264     prob=  0.0000% token=' a'
+  rank=5  token_id=458     prob=  0.0000% token=' an'
+  rank=6  token_id=17767   prob=  0.0000% token=' \\('
+  rank=7  token_id=57960   prob=  0.0000% token=' $\\'
+  rank=8  token_id=429     prob=  0.0000% token=' that'
+
+--- seq=4 logits_row=2 covers_block_pos=2 ---
+Top-1    mass:  99.9981%
+Top-5    mass: 100.0000%
+Top-10   mass: 100.0000%
+Top-20   mass: 100.0000%
+Top-50   mass: 100.0000%
+Top-100  mass: 100.0000%
+Top-1000 mass: 100.0000%
+Tokens needed for mass thresholds: 50%->1, 80%->1, 90%->1, 95%->1, 99%->1
+Few-token concentration (90% mass within <= 32 tokens): True
+Top 8 tokens:
+  rank=1  token_id=16      prob= 99.9981% token='1'
+  rank=2  token_id=220     prob=  0.0013% token=' '
+  rank=3  token_id=1372    prob=  0.0006% token=' number'
+  rank=4  token_id=7546    prob=  0.0000% token=' integer'
+  rank=5  token_id=279     prob=  0.0000% token=' the'
+  rank=6  token_id=17      prob=  0.0000% token='2'
+  rank=7  token_id=10250   prob=  0.0000% token=' prime'
+  rank=8  token_id=5810    prob=  0.0000% token=' natural'
+
+--- seq=4 logits_row=3 covers_block_pos=3 ---
+Top-1    mass:  99.9858%
+Top-5    mass: 100.0000%
+Top-10   mass: 100.0000%
+Top-20   mass: 100.0000%
+Top-50   mass: 100.0000%
+Top-100  mass: 100.0000%
+Top-1000 mass: 100.0000%
+Tokens needed for mass thresholds: 50%->1, 80%->1, 90%->1, 95%->1, 99%->1
+Few-token concentration (90% mass within <= 32 tokens): True
+Top 8 tokens:
+  rank=1  token_id=24      prob= 99.9858% token='9'
+  rank=2  token_id=16      prob=  0.0096% token='1'
+  rank=3  token_id=220     prob=  0.0045% token=' '
+  rank=4  token_id=1372    prob=  0.0000% token=' number'
+  rank=5  token_id=23      prob=  0.0000% token='8'
+  rank=6  token_id=21      prob=  0.0000% token='6'
+  rank=7  token_id=15      prob=  0.0000% token='0'
+  rank=8  token_id=11      prob=  0.0000% token=','
+
+Sequence 4 postprocess update:
+Accepted positions: [0, 1, 2, 3]
+Accepted token ids: [315, 220, 16, 24]
+Accepted tokens: ["' of'", "' '", "'1'", "'9'"]
+Updated intermediate block token ids: [315, 220, 16, 24]
+Updated intermediate block tokens: ["' of'", "' '", "'1'", "'9'"]
+current_denoising_step=1 global_denoising_step=6 status=SAVING
+Stage transition: current block is fully denoised and will be committed on the next scheduler cycle.
+
+=== Stage 4: Denoise After Postprocess (step=9) ===
+Sequence id: 4
+Status: SAVING
+num_tokens=48 num_prompt_tokens=36 num_completion_tokens=12
+num_cached_tokens=36 num_cached_blocks=0
+block_table=[0]
+current_denoising_step=1 global_denoising_step=6
+intermediate_block_token_ids=[315, 220, 16, 24]
+intermediate_block_tokens=["' of'", "' '", "'1'", "'9'"]
+completion_token_ids=[198, 1249, 7071, 700, 279, 1372, 315, 6785, 4361, 25854, 3429, 41214]
+completion_tokens=["'\\n'", "'To'", "' figure'", "' out'", "' the'", "' number'", "' of'", "' positive'", "' whole'", "'-number'", "' div'", "'isors'"]
+
+=== DENOISE STEP 10 ===
+Batched logits shape: (4, 151936)
+Interpretation: [num_active_sequences * rows_per_sequence, vocab_size], inferred rows_per_sequence=4
+
+=== Stage 3: Denoise Before Sampling (step=10) ===
+Sequence id: 4
+Status: SAVING
+num_tokens=48 num_prompt_tokens=36 num_completion_tokens=12
+num_cached_tokens=36 num_cached_blocks=0
+block_table=[0]
+current_denoising_step=1 global_denoising_step=6
+intermediate_block_token_ids=[315, 220, 16, 24]
+intermediate_block_tokens=["' of'", "' '", "'1'", "'9'"]
+completion_token_ids=[198, 1249, 7071, 700, 279, 1372, 315, 6785, 4361, 25854, 3429, 41214]
+completion_tokens=["'\\n'", "'To'", "' figure'", "' out'", "' the'", "' number'", "' of'", "' positive'", "' whole'", "'-number'", "' div'", "'isors'"]
+
+Sequence 4: block_logits_shape=(4, 151936) block_probs_shape=(4, 151936)
+Current intermediate block token ids: [315, 220, 16, 24]
+Current intermediate block tokens: ["' of'", "' '", "'1'", "'9'"]
+Masked positions this step: []
+Remasking strategy=low_confidence_dynamic planned_num_to_transfer=1 dynamic_threshold=0.9
+
+Sequence 4 postprocess update:
+Accepted positions: [0, 1, 2, 3]
+Accepted token ids: [151669, 151669, 151669, 151669]
+Accepted tokens: ["'<|MASK|>'", "'<|MASK|>'", "'<|MASK|>'", "'<|MASK|>'"]
+Updated intermediate block token ids: [151669, 151669, 151669, 151669]
+Updated intermediate block tokens: ["'<|MASK|>'", "'<|MASK|>'", "'<|MASK|>'", "'<|MASK|>'"]
+current_denoising_step=0 global_denoising_step=6 status=DENOISING
+
+=== Stage 4: Denoise After Postprocess (step=10) ===
+Sequence id: 4
+Status: DENOISING
+num_tokens=52 num_prompt_tokens=36 num_completion_tokens=16
+num_cached_tokens=36 num_cached_blocks=0
+block_table=[0]
+current_denoising_step=0 global_denoising_step=6
+intermediate_block_token_ids=[151669, 151669, 151669, 151669]
+intermediate_block_tokens=["'<|MASK|>'", "'<|MASK|>'", "'<|MASK|>'", "'<|MASK|>'"]
+completion_token_ids=[198, 1249, 7071, 700, 279, 1372, 315, 6785, 4361, 25854, 3429, 41214, 315, 220, 16, 24]
+completion_tokens=["'\\n'", "'To'", "' figure'", "' out'", "' the'", "' number'", "' of'", "' positive'", "' whole'", "'-number'", "' div'", "'isors'", "' of'", "' '", "'1'", "'9'"]
+
+=== DENOISE STEP 11 ===
+Batched logits shape: (4, 151936)
+Interpretation: [num_active_sequences * rows_per_sequence, vocab_size], inferred rows_per_sequence=4
+
+=== Stage 3: Denoise Before Sampling (step=11) ===
+Sequence id: 4
+Status: DENOISING
+num_tokens=52 num_prompt_tokens=36 num_completion_tokens=16
+num_cached_tokens=36 num_cached_blocks=0
+block_table=[0]
+current_denoising_step=0 global_denoising_step=6
+intermediate_block_token_ids=[151669, 151669, 151669, 151669]
+intermediate_block_tokens=["'<|MASK|>'", "'<|MASK|>'", "'<|MASK|>'", "'<|MASK|>'"]
+completion_token_ids=[198, 1249, 7071, 700, 279, 1372, 315, 6785, 4361, 25854, 3429, 41214, 315, 220, 16, 24]
+completion_tokens=["'\\n'", "'To'", "' figure'", "' out'", "' the'", "' number'", "' of'", "' positive'", "' whole'", "'-number'", "' div'", "'isors'", "' of'", "' '", "'1'", "'9'"]
+
+Sequence 4: block_logits_shape=(4, 151936) block_probs_shape=(4, 151936)
+Current intermediate block token ids: [151669, 151669, 151669, 151669]
+Current intermediate block tokens: ["'<|MASK|>'", "'<|MASK|>'", "'<|MASK|>'", "'<|MASK|>'"]
+Masked positions this step: [0, 1, 2, 3]
+Remasking strategy=low_confidence_dynamic planned_num_to_transfer=1 dynamic_threshold=0.9
+
+--- seq=4 logits_row=0 covers_block_pos=0 ---
+Top-1    mass:  99.9980%
+Top-5    mass:  99.9986%
+Top-10   mass:  99.9988%
+Top-20   mass:  99.9990%
+Top-50   mass:  99.9992%
+Top-100  mass:  99.9993%
+Top-1000 mass:  99.9995%
+Tokens needed for mass thresholds: 50%->1, 80%->1, 90%->1, 95%->1, 99%->1
+Few-token concentration (90% mass within <= 32 tokens): True
+Top 8 tokens:
+  rank=1  token_id=21      prob= 99.9980% token='6'
+  rank=2  token_id=59496   prob=  0.0003% token='６'
+  rank=3  token_id=4743    prob=  0.0002% token=' six'
+  rank=4  token_id=50364   prob=  0.0001% token='six'
+  rank=5  token_id=5534    prob=  0.0001% token=' June'
+  rank=6  token_id=13      prob=  0.0000% token='.'
+  rank=7  token_id=18680   prob=  0.0000% token=' Six'
+  rank=8  token_id=25031   prob=  0.0000% token=' sixth'
+
+--- seq=4 logits_row=1 covers_block_pos=1 ---
+Top-1    mass: 100.0000%
+Top-5    mass: 100.0000%
+Top-10   mass: 100.0000%
+Top-20   mass: 100.0000%
+Top-50   mass: 100.0000%
+Top-100  mass: 100.0000%
+Top-1000 mass: 100.0000%
+Tokens needed for mass thresholds: 50%->1, 80%->1, 90%->1, 95%->1, 99%->1
+Few-token concentration (90% mass within <= 32 tokens): True
+Top 8 tokens:
+  rank=1  token_id=11      prob=100.0000% token=','
+  rank=2  token_id=13      prob=  0.0000% token='.'
+  rank=3  token_id=21      prob=  0.0000% token='6'
+  rank=4  token_id=345     prob=  0.0000% token=',\n'
+  rank=5  token_id=323     prob=  0.0000% token=' and'
+  rank=6  token_id=582     prob=  0.0000% token=' we'
+  rank=7  token_id=1154    prob=  0.0000% token=' ,'
+  rank=8  token_id=10631   prob=  0.0000% token=',,'
+
+--- seq=4 logits_row=2 covers_block_pos=2 ---
+Top-1    mass:  99.9997%
+Top-5    mass: 100.0000%
+Top-10   mass: 100.0000%
+Top-20   mass: 100.0000%
+Top-50   mass: 100.0000%
+Top-100  mass: 100.0000%
+Top-1000 mass: 100.0000%
+Tokens needed for mass thresholds: 50%->1, 80%->1, 90%->1, 95%->1, 99%->1
+Few-token concentration (90% mass within <= 32 tokens): True
+Top 8 tokens:
+  rank=1  token_id=582     prob= 99.9997% token=' we'
+  rank=2  token_id=11      prob=  0.0003% token=','
+  rank=3  token_id=498     prob=  0.0000% token=' you'
+  rank=4  token_id=1191    prob=  0.0000% token=' start'
+  rank=5  token_id=432     prob=  0.0000% token=' it'
+  rank=6  token_id=97639   prob=  0.0000% token='我们'
+  rank=7  token_id=896     prob=  0.0000% token='we'
+  rank=8  token_id=109202  prob=  0.0000% token='我们需要'
+
+--- seq=4 logits_row=3 covers_block_pos=3 ---
+Top-1    mass:  67.9119%
+Top-5    mass:  99.9998%
+Top-10   mass: 100.0000%
+Top-20   mass: 100.0000%
+Top-50   mass: 100.0000%
+Top-100  mass: 100.0000%
+Top-1000 mass: 100.0000%
+Tokens needed for mass thresholds: 50%->1, 80%->2, 90%->2, 95%->2, 99%->2
+Few-token concentration (90% mass within <= 32 tokens): True
+Top 8 tokens:
+  rank=1  token_id=1156    prob= 67.9119% token=' first'
+  rank=2  token_id=1191    prob= 32.0793% token=' start'
+  rank=3  token_id=3161    prob=  0.0084% token=' begin'
+  rank=4  token_id=582     prob=  0.0001% token=' we'
+  rank=5  token_id=8471    prob=  0.0001% token=' starts'
+  rank=6  token_id=686     prob=  0.0000% token=' will'
+  rank=7  token_id=1184    prob=  0.0000% token=' need'
+  rank=8  token_id=2468    prob=  0.0000% token='start'
+
+Sequence 4 postprocess update:
+Accepted positions: [0, 1, 2]
+Accepted token ids: [21, 11, 582]
+Accepted tokens: ["'6'", "','", "' we'"]
+Updated intermediate block token ids: [21, 11, 582, 151669]
+Updated intermediate block tokens: ["'6'", "','", "' we'", "'<|MASK|>'"]
+current_denoising_step=1 global_denoising_step=7 status=DENOISING
+
+=== Stage 4: Denoise After Postprocess (step=11) ===
+Sequence id: 4
+Status: DENOISING
+num_tokens=52 num_prompt_tokens=36 num_completion_tokens=16
+num_cached_tokens=36 num_cached_blocks=0
+block_table=[0]
+current_denoising_step=1 global_denoising_step=7
+intermediate_block_token_ids=[21, 11, 582, 151669]
+intermediate_block_tokens=["'6'", "','", "' we'", "'<|MASK|>'"]
+completion_token_ids=[198, 1249, 7071, 700, 279, 1372, 315, 6785, 4361, 25854, 3429, 41214, 315, 220, 16, 24]
+completion_tokens=["'\\n'", "'To'", "' figure'", "' out'", "' the'", "' number'", "' of'", "' positive'", "' whole'", "'-number'", "' div'", "'isors'", "' of'", "' '", "'1'", "'9'"]
+
+=== DENOISE STEP 12 ===
+Batched logits shape: (4, 151936)
+Interpretation: [num_active_sequences * rows_per_sequence, vocab_size], inferred rows_per_sequence=4
+
+=== Stage 3: Denoise Before Sampling (step=12) ===
+Sequence id: 4
+Status: DENOISING
+num_tokens=52 num_prompt_tokens=36 num_completion_tokens=16
+num_cached_tokens=36 num_cached_blocks=0
+block_table=[0]
+current_denoising_step=1 global_denoising_step=7
+intermediate_block_token_ids=[21, 11, 582, 151669]
+intermediate_block_tokens=["'6'", "','", "' we'", "'<|MASK|>'"]
+completion_token_ids=[198, 1249, 7071, 700, 279, 1372, 315, 6785, 4361, 25854, 3429, 41214, 315, 220, 16, 24]
+completion_tokens=["'\\n'", "'To'", "' figure'", "' out'", "' the'", "' number'", "' of'", "' positive'", "' whole'", "'-number'", "' div'", "'isors'", "' of'", "' '", "'1'", "'9'"]
+
+Sequence 4: block_logits_shape=(4, 151936) block_probs_shape=(4, 151936)
+Current intermediate block token ids: [21, 11, 582, 151669]
+Current intermediate block tokens: ["'6'", "','", "' we'", "'<|MASK|>'"]
+Masked positions this step: [3]
+Remasking strategy=low_confidence_dynamic planned_num_to_transfer=1 dynamic_threshold=0.9
+
+--- seq=4 logits_row=0 covers_block_pos=3 ---
+Top-1    mass: 100.0000%
+Top-5    mass: 100.0000%
+Top-10   mass: 100.0000%
+Top-20   mass: 100.0000%
+Top-50   mass: 100.0000%
+Top-100  mass: 100.0000%
+Top-1000 mass: 100.0000%
+Tokens needed for mass thresholds: 50%->1, 80%->1, 90%->1, 95%->1, 99%->1
+Few-token concentration (90% mass within <= 32 tokens): True
+Top 8 tokens:
+  rank=1  token_id=11      prob=100.0000% token=','
+  rank=2  token_id=323     prob=  0.0000% token=' and'
+  rank=3  token_id=345     prob=  0.0000% token=',\n'
+  rank=4  token_id=304     prob=  0.0000% token=' in'
+  rank=5  token_id=582     prob=  0.0000% token=' we'
+  rank=6  token_id=429     prob=  0.0000% token=' that'
+  rank=7  token_id=1154    prob=  0.0000% token=' ,'
+  rank=8  token_id=320     prob=  0.0000% token=' ('
+
+Sequence 4 postprocess update:
+Accepted positions: [3]
+Accepted token ids: [1156]
+Accepted tokens: ["' first'"]
+Updated intermediate block token ids: [21, 11, 582, 1156]
+Updated intermediate block tokens: ["'6'", "','", "' we'", "' first'"]
+current_denoising_step=2 global_denoising_step=8 status=SAVING
+Stage transition: current block is fully denoised and will be committed on the next scheduler cycle.
+
+=== Stage 4: Denoise After Postprocess (step=12) ===
+Sequence id: 4
+Status: SAVING
+num_tokens=52 num_prompt_tokens=36 num_completion_tokens=16
+num_cached_tokens=36 num_cached_blocks=0
+block_table=[0]
+current_denoising_step=2 global_denoising_step=8
+intermediate_block_token_ids=[21, 11, 582, 1156]
+intermediate_block_tokens=["'6'", "','", "' we'", "' first'"]
+completion_token_ids=[198, 1249, 7071, 700, 279, 1372, 315, 6785, 4361, 25854, 3429, 41214, 315, 220, 16, 24]
+completion_tokens=["'\\n'", "'To'", "' figure'", "' out'", "' the'", "' number'", "' of'", "' positive'", "' whole'", "'-number'", "' div'", "'isors'", "' of'", "' '", "'1'", "'9'"]
+
+=== DENOISE STEP 13 ===
+Batched logits shape: (4, 151936)
+Interpretation: [num_active_sequences * rows_per_sequence, vocab_size], inferred rows_per_sequence=4
+
+=== Stage 3: Denoise Before Sampling (step=13) ===
+Sequence id: 4
+Status: SAVING
+num_tokens=52 num_prompt_tokens=36 num_completion_tokens=16
+num_cached_tokens=36 num_cached_blocks=0
+block_table=[0]
+current_denoising_step=2 global_denoising_step=8
+intermediate_block_token_ids=[21, 11, 582, 1156]
+intermediate_block_tokens=["'6'", "','", "' we'", "' first'"]
+completion_token_ids=[198, 1249, 7071, 700, 279, 1372, 315, 6785, 4361, 25854, 3429, 41214, 315, 220, 16, 24]
+completion_tokens=["'\\n'", "'To'", "' figure'", "' out'", "' the'", "' number'", "' of'", "' positive'", "' whole'", "'-number'", "' div'", "'isors'", "' of'", "' '", "'1'", "'9'"]
+
+Sequence 4: block_logits_shape=(4, 151936) block_probs_shape=(4, 151936)
+Current intermediate block token ids: [21, 11, 582, 1156]
+Current intermediate block tokens: ["'6'", "','", "' we'", "' first'"]
+Masked positions this step: []
+Remasking strategy=low_confidence_dynamic planned_num_to_transfer=1 dynamic_threshold=0.9
+
+Sequence 4 postprocess update:
+Accepted positions: [0, 1, 2, 3]
+Accepted token ids: [151669, 151669, 151669, 151669]
+Accepted tokens: ["'<|MASK|>'", "'<|MASK|>'", "'<|MASK|>'", "'<|MASK|>'"]
+Updated intermediate block token ids: [151669, 151669, 151669, 151669]
+Updated intermediate block tokens: ["'<|MASK|>'", "'<|MASK|>'", "'<|MASK|>'", "'<|MASK|>'"]
+current_denoising_step=0 global_denoising_step=8 status=DENOISING
+
+=== Stage 4: Denoise After Postprocess (step=13) ===
+Sequence id: 4
+Status: DENOISING
+num_tokens=56 num_prompt_tokens=36 num_completion_tokens=20
+num_cached_tokens=36 num_cached_blocks=0
+block_table=[0]
+current_denoising_step=0 global_denoising_step=8
+intermediate_block_token_ids=[151669, 151669, 151669, 151669]
+intermediate_block_tokens=["'<|MASK|>'", "'<|MASK|>'", "'<|MASK|>'", "'<|MASK|>'"]
+completion_token_ids=[198, 1249, 7071, 700, 279, 1372, 315, 6785, 4361, 25854, 3429, 41214, 315, 220, 16, 24, 21, 11, 582, 1156]
+completion_tokens=["'\\n'", "'To'", "' figure'", "' out'", "' the'", "' number'", "' of'", "' positive'", "' whole'", "'-number'", "' div'", "'isors'", "' of'", "' '", "'1'", "'9'", "'6'", "','", "' we'", "' first'"]
+
+=== DENOISE STEP 14 ===
+Batched logits shape: (4, 151936)
+Interpretation: [num_active_sequences * rows_per_sequence, vocab_size], inferred rows_per_sequence=4
+
+=== Stage 3: Denoise Before Sampling (step=14) ===
+Sequence id: 4
+Status: DENOISING
+num_tokens=56 num_prompt_tokens=36 num_completion_tokens=20
+num_cached_tokens=36 num_cached_blocks=0
+block_table=[0]
+current_denoising_step=0 global_denoising_step=8
+intermediate_block_token_ids=[151669, 151669, 151669, 151669]
+intermediate_block_tokens=["'<|MASK|>'", "'<|MASK|>'", "'<|MASK|>'", "'<|MASK|>'"]
+completion_token_ids=[198, 1249, 7071, 700, 279, 1372, 315, 6785, 4361, 25854, 3429, 41214, 315, 220, 16, 24, 21, 11, 582, 1156]
+completion_tokens=["'\\n'", "'To'", "' figure'", "' out'", "' the'", "' number'", "' of'", "' positive'", "' whole'", "'-number'", "' div'", "'isors'", "' of'", "' '", "'1'", "'9'", "'6'", "','", "' we'", "' first'"]
+
+Sequence 4: block_logits_shape=(4, 151936) block_probs_shape=(4, 151936)
+Current intermediate block token ids: [151669, 151669, 151669, 151669]
+Current intermediate block tokens: ["'<|MASK|>'", "'<|MASK|>'", "'<|MASK|>'", "'<|MASK|>'"]
+Masked positions this step: [0, 1, 2, 3]
+Remasking strategy=low_confidence_dynamic planned_num_to_transfer=1 dynamic_threshold=0.9
+
+--- seq=4 logits_row=0 covers_block_pos=0 ---
+Top-1    mass:  99.9841%
+Top-5    mass: 100.0000%
+Top-10   mass: 100.0000%
+Top-20   mass: 100.0000%
+Top-50   mass: 100.0000%
+Top-100  mass: 100.0000%
+Top-1000 mass: 100.0000%
+Tokens needed for mass thresholds: 50%->1, 80%->1, 90%->1, 95%->1, 99%->1
+Few-token concentration (90% mass within <= 32 tokens): True
+Top 8 tokens:
+  rank=1  token_id=1184    prob= 99.9841% token=' need'
+  rank=2  token_id=2736    prob=  0.0158% token=' perform'
+  rank=3  token_id=1191    prob=  0.0001% token=' start'
+  rank=4  token_id=1477    prob=  0.0000% token=' find'
+  rank=5  token_id=3880    prob=  0.0000% token=' needs'
+  rank=6  token_id=3161    prob=  0.0000% token=' begin'
+  rank=7  token_id=16380   prob=  0.0000% token=' performing'
+  rank=8  token_id=614     prob=  0.0000% token=' have'
+
+--- seq=4 logits_row=1 covers_block_pos=1 ---
+Top-1    mass:  99.9089%
+Top-5    mass: 100.0000%
+Top-10   mass: 100.0000%
+Top-20   mass: 100.0000%
+Top-50   mass: 100.0000%
+Top-100  mass: 100.0000%
+Top-1000 mass: 100.0000%
+Tokens needed for mass thresholds: 50%->1, 80%->1, 90%->1, 95%->1, 99%->1
+Few-token concentration (90% mass within <= 32 tokens): True
+Top 8 tokens:
+  rank=1  token_id=311     prob= 99.9089% token=' to'
+  rank=2  token_id=1181    prob=  0.0911% token=' its'
+  rank=3  token_id=448     prob=  0.0000% token=' with'
+  rank=4  token_id=264     prob=  0.0000% token=' a'
+  rank=5  token_id=279     prob=  0.0000% token=' the'
+  rank=6  token_id=9271    prob=  0.0000% token=' finding'
+  rank=7  token_id=16380   prob=  0.0000% token=' performing'
+  rank=8  token_id=553     prob=  0.0000% token=' by'
+
+--- seq=4 logits_row=2 covers_block_pos=2 ---
+Top-1    mass:  90.1944%
+Top-5    mass:  99.9985%
+Top-10   mass:  99.9998%
+Top-20   mass:  99.9999%
+Top-50   mass: 100.0000%
+Top-100  mass: 100.0000%
+Top-1000 mass: 100.0000%
+Tokens needed for mass thresholds: 50%->1, 80%->1, 90%->1, 95%->2, 99%->2
+Few-token concentration (90% mass within <= 32 tokens): True
+Top 8 tokens:
+  rank=1  token_id=1477    prob= 90.1944% token=' find'
+  rank=2  token_id=2736    prob=  9.5064% token=' perform'
+  rank=3  token_id=10250   prob=  0.2871% token=' prime'
+  rank=4  token_id=9271    prob=  0.0060% token=' finding'
+  rank=5  token_id=1181    prob=  0.0046% token=' its'
+  rank=6  token_id=6786    prob=  0.0007% token=' conduct'
+  rank=7  token_id=16380   prob=  0.0004% token=' performing'
+  rank=8  token_id=3158    prob=  0.0001% token=' express'
+
+--- seq=4 logits_row=3 covers_block_pos=3 ---
+Top-1    mass:  99.3025%
+Top-5    mass:  99.9984%
+Top-10   mass:  99.9998%
+Top-20   mass: 100.0000%
+Top-50   mass: 100.0000%
+Top-100  mass: 100.0000%
+Top-1000 mass: 100.0000%
+Tokens needed for mass thresholds: 50%->1, 80%->1, 90%->1, 95%->1, 99%->1
+Few-token concentration (90% mass within <= 32 tokens): True
+Top 8 tokens:
+  rank=1  token_id=1181    prob= 99.3025% token=' its'
+  rank=2  token_id=10250   prob=  0.6691% token=' prime'
+  rank=3  token_id=8168    prob=  0.0229% token=' factor'
+  rank=4  token_id=551     prob=  0.0031% token='ize'
+  rank=5  token_id=1477    prob=  0.0008% token=' find'
+  rank=6  token_id=279     prob=  0.0006% token=' the'
+  rank=7  token_id=700     prob=  0.0003% token=' out'
+  rank=8  token_id=264     prob=  0.0002% token=' a'
+
+Sequence 4 postprocess update:
+Accepted positions: [0, 1, 2, 3]
+Accepted token ids: [1184, 311, 1477, 1181]
+Accepted tokens: ["' need'", "' to'", "' find'", "' its'"]
+Updated intermediate block token ids: [1184, 311, 1477, 1181]
+Updated intermediate block tokens: ["' need'", "' to'", "' find'", "' its'"]
+current_denoising_step=1 global_denoising_step=9 status=SAVING
+Stage transition: current block is fully denoised and will be committed on the next scheduler cycle.
+
+=== Stage 4: Denoise After Postprocess (step=14) ===
+Sequence id: 4
+Status: SAVING
+num_tokens=56 num_prompt_tokens=36 num_completion_tokens=20
+num_cached_tokens=36 num_cached_blocks=0
+block_table=[0]
+current_denoising_step=1 global_denoising_step=9
+intermediate_block_token_ids=[1184, 311, 1477, 1181]
+intermediate_block_tokens=["' need'", "' to'", "' find'", "' its'"]
+completion_token_ids=[198, 1249, 7071, 700, 279, 1372, 315, 6785, 4361, 25854, 3429, 41214, 315, 220, 16, 24, 21, 11, 582, 1156]
+completion_tokens=["'\\n'", "'To'", "' figure'", "' out'", "' the'", "' number'", "' of'", "' positive'", "' whole'", "'-number'", "' div'", "'isors'", "' of'", "' '", "'1'", "'9'", "'6'", "','", "' we'", "' first'"]
+
+=== DENOISE STEP 15 ===
+Batched logits shape: (4, 151936)
+Interpretation: [num_active_sequences * rows_per_sequence, vocab_size], inferred rows_per_sequence=4
+
+=== Stage 3: Denoise Before Sampling (step=15) ===
+Sequence id: 4
+Status: SAVING
+num_tokens=56 num_prompt_tokens=36 num_completion_tokens=20
+num_cached_tokens=36 num_cached_blocks=0
+block_table=[0]
+current_denoising_step=1 global_denoising_step=9
+intermediate_block_token_ids=[1184, 311, 1477, 1181]
+intermediate_block_tokens=["' need'", "' to'", "' find'", "' its'"]
+completion_token_ids=[198, 1249, 7071, 700, 279, 1372, 315, 6785, 4361, 25854, 3429, 41214, 315, 220, 16, 24, 21, 11, 582, 1156]
+completion_tokens=["'\\n'", "'To'", "' figure'", "' out'", "' the'", "' number'", "' of'", "' positive'", "' whole'", "'-number'", "' div'", "'isors'", "' of'", "' '", "'1'", "'9'", "'6'", "','", "' we'", "' first'"]
+
+Sequence 4: block_logits_shape=(4, 151936) block_probs_shape=(4, 151936)
+Current intermediate block token ids: [1184, 311, 1477, 1181]
+Current intermediate block tokens: ["' need'", "' to'", "' find'", "' its'"]
+Masked positions this step: []
+Remasking strategy=low_confidence_dynamic planned_num_to_transfer=1 dynamic_threshold=0.9
+
+Sequence 4 postprocess update:
+Accepted positions: [0, 1, 2, 3]
+Accepted token ids: [151669, 151669, 151669, 151669]
+Accepted tokens: ["'<|MASK|>'", "'<|MASK|>'", "'<|MASK|>'", "'<|MASK|>'"]
+Updated intermediate block token ids: [151669, 151669, 151669, 151669]
+Updated intermediate block tokens: ["'<|MASK|>'", "'<|MASK|>'", "'<|MASK|>'", "'<|MASK|>'"]
+current_denoising_step=0 global_denoising_step=9 status=DENOISING
+
+=== Stage 4: Denoise After Postprocess (step=15) ===
+Sequence id: 4
+Status: DENOISING
+num_tokens=60 num_prompt_tokens=36 num_completion_tokens=24
+num_cached_tokens=36 num_cached_blocks=0
+block_table=[0]
+current_denoising_step=0 global_denoising_step=9
+intermediate_block_token_ids=[151669, 151669, 151669, 151669]
+intermediate_block_tokens=["'<|MASK|>'", "'<|MASK|>'", "'<|MASK|>'", "'<|MASK|>'"]
+completion_token_ids=[198, 1249, 7071, 700, 279, 1372, 315, 6785, 4361, 25854, 3429, 41214, 315, 220, 16, 24, 21, 11, 582, 1156, 1184, 311, 1477, 1181]
+completion_tokens=["'\\n'", "'To'", "' figure'", "' out'", "' the'", "' number'", "' of'", "' positive'", "' whole'", "'-number'", "' div'", "'isors'", "' of'", "' '", "'1'", "'9'", "'6'", "','", "' we'", "' first'", "' need'", "' to'", "' find'", "' its'"]
+
+=== DENOISE STEP 16 ===
+Batched logits shape: (4, 151936)
+Interpretation: [num_active_sequences * rows_per_sequence, vocab_size], inferred rows_per_sequence=4
+
+=== Stage 3: Denoise Before Sampling (step=16) ===
+Sequence id: 4
+Status: DENOISING
+num_tokens=60 num_prompt_tokens=36 num_completion_tokens=24
+num_cached_tokens=36 num_cached_blocks=0
+block_table=[0]
+current_denoising_step=0 global_denoising_step=9
+intermediate_block_token_ids=[151669, 151669, 151669, 151669]
+intermediate_block_tokens=["'<|MASK|>'", "'<|MASK|>'", "'<|MASK|>'", "'<|MASK|>'"]
+completion_token_ids=[198, 1249, 7071, 700, 279, 1372, 315, 6785, 4361, 25854, 3429, 41214, 315, 220, 16, 24, 21, 11, 582, 1156, 1184, 311, 1477, 1181]
+completion_tokens=["'\\n'", "'To'", "' figure'", "' out'", "' the'", "' number'", "' of'", "' positive'", "' whole'", "'-number'", "' div'", "'isors'", "' of'", "' '", "'1'", "'9'", "'6'", "','", "' we'", "' first'", "' need'", "' to'", "' find'", "' its'"]
+
+Sequence 4: block_logits_shape=(4, 151936) block_probs_shape=(4, 151936)
+Current intermediate block token ids: [151669, 151669, 151669, 151669]
+Current intermediate block tokens: ["'<|MASK|>'", "'<|MASK|>'", "'<|MASK|>'", "'<|MASK|>'"]
+Masked positions this step: [0, 1, 2, 3]
+Remasking strategy=low_confidence_dynamic planned_num_to_transfer=1 dynamic_threshold=0.9
+
+--- seq=4 logits_row=0 covers_block_pos=0 ---
+Top-1    mass: 100.0000%
+Top-5    mass: 100.0000%
+Top-10   mass: 100.0000%
+Top-20   mass: 100.0000%
+Top-50   mass: 100.0000%
+Top-100  mass: 100.0000%
+Top-1000 mass: 100.0000%
+Tokens needed for mass thresholds: 50%->1, 80%->1, 90%->1, 95%->1, 99%->1
+Few-token concentration (90% mass within <= 32 tokens): True
+Top 8 tokens:
+  rank=1  token_id=10250   prob=100.0000% token=' prime'
+  rank=2  token_id=32338   prob=  0.0000% token='prime'
+  rank=3  token_id=6028    prob=  0.0000% token=' primary'
+  rank=4  token_id=8860    prob=  0.0000% token=' prim'
+  rank=5  token_id=38217   prob=  0.0000% token='_prime'
+  rank=6  token_id=12518   prob=  0.0000% token=' Prime'
+  rank=7  token_id=32306   prob=  0.0000% token='Prime'
+  rank=8  token_id=12435   prob=  0.0000% token=' principal'
+
+--- seq=4 logits_row=1 covers_block_pos=1 ---
+Top-1    mass:  99.9990%
+Top-5    mass:  99.9999%
+Top-10   mass: 100.0000%
+Top-20   mass: 100.0000%
+Top-50   mass: 100.0000%
+Top-100  mass: 100.0000%
+Top-1000 mass: 100.0000%
+Tokens needed for mass thresholds: 50%->1, 80%->1, 90%->1, 95%->1, 99%->1
+Few-token concentration (90% mass within <= 32 tokens): True
+Top 8 tokens:
+  rank=1  token_id=8168    prob= 99.9990% token=' factor'
+  rank=2  token_id=10250   prob=  0.0006% token=' prime'
+  rank=3  token_id=9363    prob=  0.0002% token=' factors'
+  rank=4  token_id=37729   prob=  0.0001% token=' Factor'
+  rank=5  token_id=52962   prob=  0.0001% token=' factorial'
+  rank=6  token_id=83834   prob=  0.0001% token='.factor'
+  rank=7  token_id=37591   prob=  0.0000% token='factor'
+  rank=8  token_id=2097    prob=  0.0000% token=' fact'
+
+--- seq=4 logits_row=2 covers_block_pos=2 ---
+Top-1    mass:  99.9995%
+Top-5    mass: 100.0000%
+Top-10   mass: 100.0000%
+Top-20   mass: 100.0000%
+Top-50   mass: 100.0000%
+Top-100  mass: 100.0000%
+Top-1000 mass: 100.0000%
+Tokens needed for mass thresholds: 50%->1, 80%->1, 90%->1, 95%->1, 99%->1
+Few-token concentration (90% mass within <= 32 tokens): True
+Top 8 tokens:
+  rank=1  token_id=2022    prob= 99.9995% token='ization'
+  rank=2  token_id=7923    prob=  0.0004% token='isation'
+  rank=3  token_id=8168    prob=  0.0001% token=' factor'
+  rank=4  token_id=8040    prob=  0.0001% token='izations'
+  rank=5  token_id=1506    prob=  0.0000% token='ized'
+  rank=6  token_id=3135    prob=  0.0000% token='izer'
+  rank=7  token_id=65166   prob=  0.0000% token=' decomposition'
+  rank=8  token_id=41500   prob=  0.0000% token='ización'
+
+--- seq=4 logits_row=3 covers_block_pos=3 ---
+Top-1    mass:  99.9876%
+Top-5    mass: 100.0000%
+Top-10   mass: 100.0000%
+Top-20   mass: 100.0000%
+Top-50   mass: 100.0000%
+Top-100  mass: 100.0000%
+Top-1000 mass: 100.0000%
+Tokens needed for mass thresholds: 50%->1, 80%->1, 90%->1, 95%->1, 99%->1
+Few-token concentration (90% mass within <= 32 tokens): True
+Top 8 tokens:
+  rank=1  token_id=382     prob= 99.9876% token='.\n\n'
+  rank=2  token_id=13      prob=  0.0123% token='.'
+  rank=3  token_id=2022    prob=  0.0000% token='ization'
+  rank=4  token_id=334     prob=  0.0000% token='**'
+  rank=5  token_id=4192    prob=  0.0000% token='.\n\n\n'
+  rank=6  token_id=11      prob=  0.0000% token=','
+  rank=7  token_id=3407    prob=  0.0000% token='。\n\n'
+  rank=8  token_id=320     prob=  0.0000% token=' ('
+
+Sequence 4 postprocess update:
+Accepted positions: [0, 1, 2, 3]
+Accepted token ids: [10250, 8168, 2022, 382]
+Accepted tokens: ["' prime'", "' factor'", "'ization'", "'.\\n\\n'"]
+Updated intermediate block token ids: [10250, 8168, 2022, 382]
+Updated intermediate block tokens: ["' prime'", "' factor'", "'ization'", "'.\\n\\n'"]
+current_denoising_step=1 global_denoising_step=10 status=SAVING
+Stage transition: current block is fully denoised and will be committed on the next scheduler cycle.
+
+=== Stage 4: Denoise After Postprocess (step=16) ===
+Sequence id: 4
+Status: SAVING
+num_tokens=60 num_prompt_tokens=36 num_completion_tokens=24
+num_cached_tokens=36 num_cached_blocks=0
+block_table=[0]
+current_denoising_step=1 global_denoising_step=10
+intermediate_block_token_ids=[10250, 8168, 2022, 382]
+intermediate_block_tokens=["' prime'", "' factor'", "'ization'", "'.\\n\\n'"]
+completion_token_ids=[198, 1249, 7071, 700, 279, 1372, 315, 6785, 4361, 25854, 3429, 41214, 315, 220, 16, 24, 21, 11, 582, 1156, 1184, 311, 1477, 1181]
+completion_tokens=["'\\n'", "'To'", "' figure'", "' out'", "' the'", "' number'", "' of'", "' positive'", "' whole'", "'-number'", "' div'", "'isors'", "' of'", "' '", "'1'", "'9'", "'6'", "','", "' we'", "' first'", "' need'", "' to'", "' find'", "' its'"]
+
+=== DENOISE STEP 17 ===
+Batched logits shape: (4, 151936)
+Interpretation: [num_active_sequences * rows_per_sequence, vocab_size], inferred rows_per_sequence=4
+
+=== Stage 3: Denoise Before Sampling (step=17) ===
+Sequence id: 4
+Status: SAVING
+num_tokens=60 num_prompt_tokens=36 num_completion_tokens=24
+num_cached_tokens=36 num_cached_blocks=0
+block_table=[0]
+current_denoising_step=1 global_denoising_step=10
+intermediate_block_token_ids=[10250, 8168, 2022, 382]
+intermediate_block_tokens=["' prime'", "' factor'", "'ization'", "'.\\n\\n'"]
+completion_token_ids=[198, 1249, 7071, 700, 279, 1372, 315, 6785, 4361, 25854, 3429, 41214, 315, 220, 16, 24, 21, 11, 582, 1156, 1184, 311, 1477, 1181]
+completion_tokens=["'\\n'", "'To'", "' figure'", "' out'", "' the'", "' number'", "' of'", "' positive'", "' whole'", "'-number'", "' div'", "'isors'", "' of'", "' '", "'1'", "'9'", "'6'", "','", "' we'", "' first'", "' need'", "' to'", "' find'", "' its'"]
+
+Sequence 4: block_logits_shape=(4, 151936) block_probs_shape=(4, 151936)
+Current intermediate block token ids: [10250, 8168, 2022, 382]
+Current intermediate block tokens: ["' prime'", "' factor'", "'ization'", "'.\\n\\n'"]
+Masked positions this step: []
+Remasking strategy=low_confidence_dynamic planned_num_to_transfer=1 dynamic_threshold=0.9
+
+Sequence 4 postprocess update:
+Accepted positions: [0, 1, 2, 3]
+Accepted token ids: [151669, 151669, 151669, 151669]
+Accepted tokens: ["'<|MASK|>'", "'<|MASK|>'", "'<|MASK|>'", "'<|MASK|>'"]
+Updated intermediate block token ids: [151669, 151669, 151669, 151669]
+Updated intermediate block tokens: ["'<|MASK|>'", "'<|MASK|>'", "'<|MASK|>'", "'<|MASK|>'"]
+current_denoising_step=0 global_denoising_step=10 status=DENOISING
+
+=== Stage 4: Denoise After Postprocess (step=17) ===
+Sequence id: 4
+Status: DENOISING
+num_tokens=64 num_prompt_tokens=36 num_completion_tokens=28
+num_cached_tokens=36 num_cached_blocks=0
+block_table=[0]
+current_denoising_step=0 global_denoising_step=10
+intermediate_block_token_ids=[151669, 151669, 151669, 151669]
+intermediate_block_tokens=["'<|MASK|>'", "'<|MASK|>'", "'<|MASK|>'", "'<|MASK|>'"]
+completion_token_ids=[198, 1249, 7071, 700, 279, 1372, 315, 6785, 4361, 25854, 3429, 41214, 315, 220, 16, 24, 21, 11, 582, 1156, 1184, 311, 1477, 1181, 10250, 8168, 2022, 382]
+completion_tokens=["'\\n'", "'To'", "' figure'", "' out'", "' the'", "' number'", "' of'", "' positive'", "' whole'", "'-number'", "' div'", "'isors'", "' of'", "' '", "'1'", "'9'", "'6'", "','", "' we'", "' first'", "' need'", "' to'", "' find'", "' its'", "' prime'", "' factor'", "'ization'", "'.\\n\\n'"]
+
+=== DENOISE STEP 18 ===
+Batched logits shape: (4, 151936)
+Interpretation: [num_active_sequences * rows_per_sequence, vocab_size], inferred rows_per_sequence=4
+
+=== Stage 3: Denoise Before Sampling (step=18) ===
+Sequence id: 4
+Status: DENOISING
+num_tokens=64 num_prompt_tokens=36 num_completion_tokens=28
+num_cached_tokens=36 num_cached_blocks=0
+block_table=[0]
+current_denoising_step=0 global_denoising_step=10
+intermediate_block_token_ids=[151669, 151669, 151669, 151669]
+intermediate_block_tokens=["'<|MASK|>'", "'<|MASK|>'", "'<|MASK|>'", "'<|MASK|>'"]
+completion_token_ids=[198, 1249, 7071, 700, 279, 1372, 315, 6785, 4361, 25854, 3429, 41214, 315, 220, 16, 24, 21, 11, 582, 1156, 1184, 311, 1477, 1181, 10250, 8168, 2022, 382]
+completion_tokens=["'\\n'", "'To'", "' figure'", "' out'", "' the'", "' number'", "' of'", "' positive'", "' whole'", "'-number'", "' div'", "'isors'", "' of'", "' '", "'1'", "'9'", "'6'", "','", "' we'", "' first'", "' need'", "' to'", "' find'", "' its'", "' prime'", "' factor'", "'ization'", "'.\\n\\n'"]
+
+Sequence 4: block_logits_shape=(4, 151936) block_probs_shape=(4, 151936)
+Current intermediate block token ids: [151669, 151669, 151669, 151669]
+Current intermediate block tokens: ["'<|MASK|>'", "'<|MASK|>'", "'<|MASK|>'", "'<|MASK|>'"]
+Masked positions this step: [0, 1, 2, 3]
+Remasking strategy=low_confidence_dynamic planned_num_to_transfer=1 dynamic_threshold=0.9
+
+--- seq=4 logits_row=0 covers_block_pos=0 ---
+Top-1    mass:  52.2261%
+Top-5    mass:  99.9984%
+Top-10   mass:  99.9996%
+Top-20   mass: 100.0000%
+Top-50   mass: 100.0000%
+Top-100  mass: 100.0000%
+Top-1000 mass: 100.0000%
+Tokens needed for mass thresholds: 50%->1, 80%->2, 90%->2, 95%->3, 99%->3
+Few-token concentration (90% mass within <= 32 tokens): True
+Top 8 tokens:
+  rank=1  token_id=1654    prob= 52.2261% token='We'
+  rank=2  token_id=16      prob= 40.6737% token='1'
+  rank=3  token_id=24617   prob=  7.0680% token='Starting'
+  rank=4  token_id=3479    prob=  0.0289% token='Start'
+  rank=5  token_id=5338    prob=  0.0016% token='First'
+  rank=6  token_id=1205    prob=  0.0003% token=' We'
+  rank=7  token_id=27657   prob=  0.0003% token=' Starting'
+  rank=8  token_id=8304    prob=  0.0002% token='Step'
+
+--- seq=4 logits_row=1 covers_block_pos=1 ---
+Top-1    mass:  61.9653%
+Top-5    mass:  99.9755%
+Top-10   mass:  99.9940%
+Top-20   mass:  99.9985%
+Top-50   mass:  99.9995%
+Top-100  mass:  99.9997%
+Top-1000 mass: 100.0000%
+Tokens needed for mass thresholds: 50%->1, 80%->2, 90%->3, 95%->3, 99%->4
+Few-token concentration (90% mass within <= 32 tokens): True
+Top 8 tokens:
+  rank=1  token_id=1191    prob= 61.9653% token=' start'
+  rank=2  token_id=13      prob= 22.7957% token='.'
+  rank=3  token_id=448     prob= 13.8263% token=' with'
+  rank=4  token_id=553     prob=  1.1349% token=' by'
+  rank=5  token_id=3161    prob=  0.2532% token=' begin'
+  rank=6  token_id=287     prob=  0.0067% token='ing'
+  rank=7  token_id=220     prob=  0.0060% token=' '
+  rank=8  token_id=11      prob=  0.0022% token=','
+
+--- seq=4 logits_row=2 covers_block_pos=2 ---
+Top-1    mass:  53.2160%
+Top-5    mass:  98.8796%
+Top-10   mass:  99.7649%
+Top-20   mass:  99.9313%
+Top-50   mass:  99.9739%
+Top-100  mass:  99.9850%
+Top-1000 mass:  99.9977%
+Tokens needed for mass thresholds: 50%->1, 80%->3, 90%->3, 95%->3, 99%->6
+Few-token concentration (90% mass within <= 32 tokens): True
+Top 8 tokens:
+  rank=1  token_id=553     prob= 53.2160% token=' by'
+  rank=2  token_id=3070    prob= 25.1374% token=' **'
+  rank=3  token_id=5145    prob= 19.5771% token=' Start'
+  rank=4  token_id=220     prob=  0.6699% token=' '
+  rank=5  token_id=1205    prob=  0.2793% token=' We'
+  rank=6  token_id=448     prob=  0.2464% token=' with'
+  rank=7  token_id=49702   prob=  0.2175% token=' dividing'
+  rank=8  token_id=279     prob=  0.1919% token=' the'
+
+--- seq=4 logits_row=3 covers_block_pos=3 ---
+Top-1    mass:  96.3201%
+Top-5    mass:  99.2397%
+Top-10   mass:  99.6294%
+Top-20   mass:  99.8230%
+Top-50   mass:  99.9580%
+Top-100  mass:  99.9843%
+Top-1000 mass:  99.9993%
+Tokens needed for mass thresholds: 50%->1, 80%->1, 90%->1, 95%->1, 99%->4
+Few-token concentration (90% mass within <= 32 tokens): True
+Top 8 tokens:
+  rank=1  token_id=49702   prob= 96.3201% token=' dividing'
+  rank=2  token_id=220     prob=  1.7642% token=' '
+  rank=3  token_id=553     prob=  0.6490% token=' by'
+  rank=4  token_id=16      prob=  0.3936% token='1'
+  rank=5  token_id=1191    prob=  0.1128% token=' start'
+  rank=6  token_id=13295   prob=  0.1128% token=' checking'
+  rank=7  token_id=49368   prob=  0.0878% token=' divis'
+  rank=8  token_id=32306   prob=  0.0684% token='Prime'
+
+Sequence 4 postprocess update:
+Accepted positions: [3]
+Accepted token ids: [49702]
+Accepted tokens: ["' dividing'"]
+Updated intermediate block token ids: [151669, 151669, 151669, 49702]
+Updated intermediate block tokens: ["'<|MASK|>'", "'<|MASK|>'", "'<|MASK|>'", "' dividing'"]
+current_denoising_step=1 global_denoising_step=11 status=DENOISING
+
+=== Stage 4: Denoise After Postprocess (step=18) ===
+Sequence id: 4
+Status: DENOISING
+num_tokens=64 num_prompt_tokens=36 num_completion_tokens=28
+num_cached_tokens=36 num_cached_blocks=0
+block_table=[0]
+current_denoising_step=1 global_denoising_step=11
+intermediate_block_token_ids=[151669, 151669, 151669, 49702]
+intermediate_block_tokens=["'<|MASK|>'", "'<|MASK|>'", "'<|MASK|>'", "' dividing'"]
+completion_token_ids=[198, 1249, 7071, 700, 279, 1372, 315, 6785, 4361, 25854, 3429, 41214, 315, 220, 16, 24, 21, 11, 582, 1156, 1184, 311, 1477, 1181, 10250, 8168, 2022, 382]
+completion_tokens=["'\\n'", "'To'", "' figure'", "' out'", "' the'", "' number'", "' of'", "' positive'", "' whole'", "'-number'", "' div'", "'isors'", "' of'", "' '", "'1'", "'9'", "'6'", "','", "' we'", "' first'", "' need'", "' to'", "' find'", "' its'", "' prime'", "' factor'", "'ization'", "'.\\n\\n'"]
+
+=== DENOISE STEP 19 ===
+Batched logits shape: (4, 151936)
+Interpretation: [num_active_sequences * rows_per_sequence, vocab_size], inferred rows_per_sequence=4
+
+=== Stage 3: Denoise Before Sampling (step=19) ===
+Sequence id: 4
+Status: DENOISING
+num_tokens=64 num_prompt_tokens=36 num_completion_tokens=28
+num_cached_tokens=36 num_cached_blocks=0
+block_table=[0]
+current_denoising_step=1 global_denoising_step=11
+intermediate_block_token_ids=[151669, 151669, 151669, 49702]
+intermediate_block_tokens=["'<|MASK|>'", "'<|MASK|>'", "'<|MASK|>'", "' dividing'"]
+completion_token_ids=[198, 1249, 7071, 700, 279, 1372, 315, 6785, 4361, 25854, 3429, 41214, 315, 220, 16, 24, 21, 11, 582, 1156, 1184, 311, 1477, 1181, 10250, 8168, 2022, 382]
+completion_tokens=["'\\n'", "'To'", "' figure'", "' out'", "' the'", "' number'", "' of'", "' positive'", "' whole'", "'-number'", "' div'", "'isors'", "' of'", "' '", "'1'", "'9'", "'6'", "','", "' we'", "' first'", "' need'", "' to'", "' find'", "' its'", "' prime'", "' factor'", "'ization'", "'.\\n\\n'"]
+
+Sequence 4: block_logits_shape=(4, 151936) block_probs_shape=(4, 151936)
+Current intermediate block token ids: [151669, 151669, 151669, 49702]
+Current intermediate block tokens: ["'<|MASK|>'", "'<|MASK|>'", "'<|MASK|>'", "' dividing'"]
+Masked positions this step: [0, 1, 2]
+Remasking strategy=low_confidence_dynamic planned_num_to_transfer=1 dynamic_threshold=0.9
+
+--- seq=4 logits_row=0 covers_block_pos=0 ---
+Top-1    mass:  99.9963%
+Top-5    mass: 100.0000%
+Top-10   mass: 100.0000%
+Top-20   mass: 100.0000%
+Top-50   mass: 100.0000%
+Top-100  mass: 100.0000%
+Top-1000 mass: 100.0000%
+Tokens needed for mass thresholds: 50%->1, 80%->1, 90%->1, 95%->1, 99%->1
+Few-token concentration (90% mass within <= 32 tokens): True
+Top 8 tokens:
+  rank=1  token_id=1654    prob= 99.9963% token='We'
+  rank=2  token_id=16      prob=  0.0035% token='1'
+  rank=3  token_id=1205    prob=  0.0001% token=' We'
+  rank=4  token_id=24617   prob=  0.0000% token='Starting'
+  rank=5  token_id=896     prob=  0.0000% token='we'
+  rank=6  token_id=3479    prob=  0.0000% token='Start'
+  rank=7  token_id=97639   prob=  0.0000% token='我们'
+  rank=8  token_id=582     prob=  0.0000% token=' we'
+
+--- seq=4 logits_row=1 covers_block_pos=1 ---
+Top-1    mass:  99.8988%
+Top-5    mass:  99.9997%
+Top-10   mass: 100.0000%
+Top-20   mass: 100.0000%
+Top-50   mass: 100.0000%
+Top-100  mass: 100.0000%
+Top-1000 mass: 100.0000%
+Tokens needed for mass thresholds: 50%->1, 80%->1, 90%->1, 95%->1, 99%->1
+Few-token concentration (90% mass within <= 32 tokens): True
+Top 8 tokens:
+  rank=1  token_id=1191    prob= 99.8988% token=' start'
+  rank=2  token_id=3161    prob=  0.0911% token=' begin'
+  rank=3  token_id=13      prob=  0.0075% token='.'
+  rank=4  token_id=448     prob=  0.0017% token=' with'
+  rank=5  token_id=553     prob=  0.0006% token=' by'
+  rank=6  token_id=5145    prob=  0.0001% token=' Start'
+  rank=7  token_id=2468    prob=  0.0001% token='start'
+  rank=8  token_id=4962    prob=  0.0000% token='.start'
+
+--- seq=4 logits_row=2 covers_block_pos=2 ---
+Top-1    mass:  99.9446%
+Top-5    mass: 100.0000%
+Top-10   mass: 100.0000%
+Top-20   mass: 100.0000%
+Top-50   mass: 100.0000%
+Top-100  mass: 100.0000%
+Top-1000 mass: 100.0000%
+Tokens needed for mass thresholds: 50%->1, 80%->1, 90%->1, 95%->1, 99%->1
+Few-token concentration (90% mass within <= 32 tokens): True
+Top 8 tokens:
+  rank=1  token_id=553     prob= 99.9446% token=' by'
+  rank=2  token_id=448     prob=  0.0553% token=' with'
+  rank=3  token_id=1191    prob=  0.0001% token=' start'
+  rank=4  token_id=5145    prob=  0.0001% token=' Start'
+  rank=5  token_id=279     prob=  0.0000% token=' the'
+  rank=6  token_id=387     prob=  0.0000% token=' be'
+  rank=7  token_id=504     prob=  0.0000% token=' from'
+  rank=8  token_id=3161    prob=  0.0000% token=' begin'
+
+Sequence 4 postprocess update:
+Accepted positions: [0, 1, 2]
+Accepted token ids: [1654, 1191, 553]
+Accepted tokens: ["'We'", "' start'", "' by'"]
+Updated intermediate block token ids: [1654, 1191, 553, 49702]
+Updated intermediate block tokens: ["'We'", "' start'", "' by'", "' dividing'"]
+current_denoising_step=2 global_denoising_step=12 status=SAVING
+Stage transition: current block is fully denoised and will be committed on the next scheduler cycle.
+
+=== Stage 4: Denoise After Postprocess (step=19) ===
+Sequence id: 4
+Status: SAVING
+num_tokens=64 num_prompt_tokens=36 num_completion_tokens=28
+num_cached_tokens=36 num_cached_blocks=0
+block_table=[0]
+current_denoising_step=2 global_denoising_step=12
+intermediate_block_token_ids=[1654, 1191, 553, 49702]
+intermediate_block_tokens=["'We'", "' start'", "' by'", "' dividing'"]
+completion_token_ids=[198, 1249, 7071, 700, 279, 1372, 315, 6785, 4361, 25854, 3429, 41214, 315, 220, 16, 24, 21, 11, 582, 1156, 1184, 311, 1477, 1181, 10250, 8168, 2022, 382]
+completion_tokens=["'\\n'", "'To'", "' figure'", "' out'", "' the'", "' number'", "' of'", "' positive'", "' whole'", "'-number'", "' div'", "'isors'", "' of'", "' '", "'1'", "'9'", "'6'", "','", "' we'", "' first'", "' need'", "' to'", "' find'", "' its'", "' prime'", "' factor'", "'ization'", "'.\\n\\n'"]
+
+=== DENOISE STEP 20 ===
+Batched logits shape: (4, 151936)
+Interpretation: [num_active_sequences * rows_per_sequence, vocab_size], inferred rows_per_sequence=4
+
+=== Stage 3: Denoise Before Sampling (step=20) ===
+Sequence id: 4
+Status: SAVING
+num_tokens=64 num_prompt_tokens=36 num_completion_tokens=28
+num_cached_tokens=36 num_cached_blocks=0
+block_table=[0]
+current_denoising_step=2 global_denoising_step=12
+intermediate_block_token_ids=[1654, 1191, 553, 49702]
+intermediate_block_tokens=["'We'", "' start'", "' by'", "' dividing'"]
+completion_token_ids=[198, 1249, 7071, 700, 279, 1372, 315, 6785, 4361, 25854, 3429, 41214, 315, 220, 16, 24, 21, 11, 582, 1156, 1184, 311, 1477, 1181, 10250, 8168, 2022, 382]
+completion_tokens=["'\\n'", "'To'", "' figure'", "' out'", "' the'", "' number'", "' of'", "' positive'", "' whole'", "'-number'", "' div'", "'isors'", "' of'", "' '", "'1'", "'9'", "'6'", "','", "' we'", "' first'", "' need'", "' to'", "' find'", "' its'", "' prime'", "' factor'", "'ization'", "'.\\n\\n'"]
+
+Sequence 4: block_logits_shape=(4, 151936) block_probs_shape=(4, 151936)
+Current intermediate block token ids: [1654, 1191, 553, 49702]
+Current intermediate block tokens: ["'We'", "' start'", "' by'", "' dividing'"]
+Masked positions this step: []
+Remasking strategy=low_confidence_dynamic planned_num_to_transfer=1 dynamic_threshold=0.9
+
+Sequence 4 postprocess update:
+Accepted positions: []
+Accepted token ids: []
+Accepted tokens: []
+Updated intermediate block token ids: []
+Updated intermediate block tokens: []
+current_denoising_step=2 global_denoising_step=12 status=FINISHED
+
+=== Stage 4: Denoise After Postprocess (step=20) ===
+Sequence id: 4
+Status: FINISHED
+num_tokens=68 num_prompt_tokens=36 num_completion_tokens=32
+num_cached_tokens=0 num_cached_blocks=0
+block_table=[]
+current_denoising_step=2 global_denoising_step=12
+intermediate_block_token_ids=[]
+intermediate_block_tokens=[]
+completion_token_ids=[198, 1249, 7071, 700, 279, 1372, 315, 6785, 4361, 25854, 3429, 41214, 315, 220, 16, 24, 21, 11, 582, 1156, 1184, 311, 1477, 1181, 10250, 8168, 2022, 382, 1654, 1191, 553, 49702]
+completion_tokens=["'\\n'", "'To'", "' figure'", "' out'", "' the'", "' number'", "' of'", "' positive'", "' whole'", "'-number'", "' div'", "'isors'", "' of'", "' '", "'1'", "'9'", "'6'", "','", "' we'", "' first'", "' need'", "' to'", "' find'", "' its'", "' prime'", "' factor'", "'ization'", "'.\\n\\n'", "'We'", "' start'", "' by'", "' dividing'"]
+
+=== Stage 5: Final Sequence State ===
+Sequence id: 4
+Status: FINISHED
+num_tokens=68 num_prompt_tokens=36 num_completion_tokens=32
+num_cached_tokens=0 num_cached_blocks=0
+block_table=[]
+current_denoising_step=2 global_denoising_step=12
+intermediate_block_token_ids=[]
+intermediate_block_tokens=[]
+completion_token_ids=[198, 1249, 7071, 700, 279, 1372, 315, 6785, 4361, 25854, 3429, 41214, 315, 220, 16, 24, 21, 11, 582, 1156, 1184, 311, 1477, 1181, 10250, 8168, 2022, 382, 1654, 1191, 553, 49702]
+completion_tokens=["'\\n'", "'To'", "' figure'", "' out'", "' the'", "' number'", "' of'", "' positive'", "' whole'", "'-number'", "' div'", "'isors'", "' of'", "' '", "'1'", "'9'", "'6'", "','", "' we'", "' first'", "' need'", "' to'", "' find'", "' its'", "' prime'", "' factor'", "'ization'", "'.\\n\\n'", "'We'", "' start'", "' by'", "' dividing'"]
+
+=== Final Output ===
+Completion token ids: [198, 1249, 7071, 700, 279, 1372, 315, 6785, 4361, 25854, 3429, 41214, 315, 220, 16, 24, 21, 11, 582, 1156, 1184, 311, 1477, 1181, 10250, 8168, 2022, 382, 1654, 1191, 553, 49702]
+First unmask steps: [1, 1, 3, 2, 4, 4, 4, 4, 5, 5, 5, 5, 6, 6, 6, 6, 7, 7, 7, 8, 9, 9, 9, 9, 10, 10, 10, 10, 12, 12, 12, 11]
+Completion text:
+
+To figure out the number of positive whole-number divisors of 196, we first need to find its prime factorization.
+
+We start by dividing

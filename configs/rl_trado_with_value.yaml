@@ -46,13 +46,15 @@ rollout:
     remasking_strategy: "low_confidence_dynamic" #"low_confidence_static""low_confidence_dynamic"
     dynamic_threshold: 0.9 # no use for "low_confidence_static"
     start_with_think: False
+    rb_rollout: True 
+    rb_top_k: 5
 
 execute:
     num_chunk: 128 # batch size of executing codes in coding eval tasks
 
 training:
     gradient_checkpointing_enable: True
-    gradient_accumulation_steps: 32
+    gradient_accumulation_steps: 64
     batch_size_lm: 1
     mixed_precision: "bf16"
     enable_tf32: True
@@ -70,6 +72,10 @@ training:
     gam: 1.0
     lam: 1.0
     use_kl_estimator_k3: True
+    use_rb_value_estimator: True
+    rb_topk_exact: 3
+    rb_tail_mass_threshold: 0.1
+    rb_candidate_chunk_size: 2
 
 
 optimizer:

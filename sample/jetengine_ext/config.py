@@ -20,6 +20,12 @@ class Config:
     block_length: int = 4
 
     def __post_init__(self):
+        if not os.path.isdir(self.model):
+            try:
+                from huggingface_hub import snapshot_download
+                self.model = snapshot_download(self.model)
+            except ImportError:
+                pass
         assert os.path.isdir(self.model)
         assert self.kvcache_block_size % 256 == 0
         assert 1 <= self.tensor_parallel_size <= 8

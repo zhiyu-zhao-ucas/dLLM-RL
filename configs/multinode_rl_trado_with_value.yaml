@@ -77,6 +77,10 @@ training:
     gam: 1.0
     lam: 1.0
     use_kl_estimator_k3: True
+    use_rb_value_estimator: True
+    rb_topk_exact: 3
+    rb_tail_mass_threshold: 0.1
+    rb_candidate_chunk_size: 128
 
 
 optimizer:

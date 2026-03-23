@@ -12,7 +12,7 @@ experiment:
     save_every: 10
     eval_every: 10
     current_epoch: 1
-    deepspeed_file: "1_node_8_gpus_deepspeed_zero3"
+    deepspeed_file: "1_node_4_gpus_deepspeed_zero2_no_offload"
     num_node: 1
     node_index: 0
 

@@ -29,6 +29,7 @@ from termcolor import cprint
 import random
 import torch.multiprocessing as mp
 from jinja2 import Template
+import torch
 
 from omegaconf import DictConfig, ListConfig, OmegaConf
 def get_config():

@@ -299,7 +299,7 @@ def main():
     
     with open("./" + project_name + "/temp_data/" + config.dataset.optimization_data + ".json", 'r') as f:
         dataset_load = json.load(f)
-    #dataset_load = dataset_load[:2000]
+    dataset_load = dataset_load[:2]
 
 
 
@@ -474,7 +474,11 @@ def main():
             exact_k = min(rb_topk_exact, vocab_size)
             top_probs, top_ids = torch.topk(probs, k=exact_k, dim=-1)
             
-            if top_probs[0].item() >= 0.9:
+            # TODO: Consider a more principled way to determine whether to include tail samples, instead of a fixed threshold. For example, we can compare the tail mass with the expected mass of a random
+            dynamic_threshold = 0.9
+
+            if top_probs[0].item() >= dynamic_threshold:
+                exact_k = 1
                 top_probs = top_probs[:1]
                 top_ids = top_ids[:1]
                 tail_mass = 0.0
@@ -602,6 +606,9 @@ def main():
                 chunk_compact_pos,
             ]
             candidate_values.append(chunk_values)
+            
+            del chunk_input_ids, chunk_attention_mask, chunk_tok_idx_ext
+            torch.cuda.empty_cache()
 
         candidate_values = torch.cat(candidate_values, dim=0)
         aggregate = torch.zeros(batch_size * compact_len, device=device, dtype=candidate_values.dtype)
@@ -1218,26 +1225,16 @@ def main():
         B, L = p_mask.shape
         L1    = L - L0
 
-        if use_rb_value_estimator:
-            batch_specs = [dataset_lm.rb_candidate_specs[int(idx)] for idx in batch_ids.tolist()]
-            values = compute_rb_values_from_specs(
-                extended_input_ids,
-                p_mask,
-                tok_idx_ext,
-                batch_specs,
-                require_grad=True,
-            )
-        else:
-            values = compute_plain_values(
-                extended_input_ids,
-                p_mask,
-                tok_idx_ext,
-                require_grad=True,
-            )
+        values = compute_plain_values(
+            extended_input_ids,
+            p_mask,
+            tok_idx_ext,
+            require_grad=True,
+        )
 
         v_clipped = old_values + (values - old_values).clamp(-config.training.eps, config.training.eps)
-        loss_unclipped = (values - Return) ** 2
-        loss_clipped   = (v_clipped - Return) ** 2
+        loss_unclipped = (values - 0.8 * Return - 0.2 * old_values) ** 2
+        loss_clipped   = (v_clipped - 0.8 * Return - 0.2 * old_values) ** 2
 
         loss = 0.5 * torch.maximum(loss_unclipped, loss_clipped) * p_mask
 

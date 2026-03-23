@@ -24,6 +24,14 @@ class LLMEngine:
         config_fields = {field.name for field in fields(Config)}
         config_kwargs = {k: v for k, v in kwargs.items() if k in config_fields}
         config = Config(model, **config_kwargs)
+        
+        # Get free port and strictly unique shm name
+        import socket, os, time
+        with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as s:
+            s.bind(('', 0))
+            config.port = s.getsockname()[1]
+        config.shm_name = f"jetengineshm_{config.port}_{os.getpid()}_{int(time.time()*1000)}"
+        
         self.ps = []
         self.events = []
         ctx = mp.get_context("spawn")

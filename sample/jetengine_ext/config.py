@@ -18,6 +18,8 @@ class Config:
     num_kvcache_blocks: int = -1
     mask_token_id: int = -1
     block_length: int = 4
+    port: int = 2333
+    shm_name: str = "jetengineshm"
 
     def __post_init__(self):
         if not os.path.isdir(self.model):

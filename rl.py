@@ -138,7 +138,7 @@ if __name__ == "__main__":
             f'--num_machines 1 '
             f'--machine_rank 0 '
             f'--main_process_ip 127.0.0.1 '
-            f'--main_process_port 8888 '
+            f'--main_process_port {os.environ.get("MAIN_PROCESS_PORT", 8888)} '
             f'--config_file accelerate_configs/{config.experiment.deepspeed_file}.yaml '
             f'train/{script_name} '
             f'config=configs/{project_name}.yaml '
@@ -200,7 +200,7 @@ if __name__ == "__main__":
                     remasking_strategy = remasking_strategy_list[j]
                     if model_base == "dream":
                         block_size = block_size_list[j]
-                    elif model_base == "llada" or model_base == "mmada":
+                    else:
                         block_size = config.evaluation.block_size
                     sample(i, "evaluation", block_size = block_size, top_k = top_k, remasking_strategy = remasking_strategy)
                     if is_code_task:

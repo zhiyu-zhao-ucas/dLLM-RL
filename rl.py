@@ -62,7 +62,7 @@ if __name__ == "__main__":
             f'config=../configs/{project_name}.yaml '
             f"experiment.function={type} "
             f"evaluation.block_size={block_size} "
-            f"evaluation.top_k={top_k} "
+            f"evaluation.top_k='{top_k}' "
             f"evaluation.remasking_strategy={remasking_strategy} "
             f'experiment.current_epoch={i} ',
             shell=True,
@@ -80,7 +80,7 @@ if __name__ == "__main__":
             f'config=../configs/{project_name}.yaml '
             f"experiment.function={type} "
             f"evaluation.block_size={block_size} "
-            f"evaluation.top_k={top_k} "
+            f"evaluation.top_k='{top_k}' "
             f"evaluation.remasking_strategy={remasking_strategy} "
             f'experiment.current_epoch={i} ',
             shell=True,

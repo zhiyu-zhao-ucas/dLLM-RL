@@ -127,9 +127,37 @@ class ModelRunner:
         current = torch.cuda.memory_stats()["allocated_bytes.all.current"]
         num_kv_heads = hf_config.num_key_value_heads // self.world_size
         block_bytes = 2 * hf_config.num_hidden_layers * self.block_size * num_kv_heads * hf_config.head_dim * hf_config.torch_dtype.itemsize
-        config.num_kvcache_blocks = int(total * config.gpu_memory_utilization - used - peak + current) // block_bytes
+        budget_bytes = int(total * config.gpu_memory_utilization - used - peak + current)
+        config.num_kvcache_blocks = budget_bytes // block_bytes
         if config.num_kvcache_blocks <= 0:
-            print(f"num_kvcache_blocks <= 0! total: {total}, used: {used}, peak: {peak}, current: {current}, block_bytes: {block_bytes}, util: {config.gpu_memory_utilization}")
+            print(
+                "num_kvcache_blocks <= 0 under utilization budget! "
+                f"total: {total}, free: {free}, used: {used}, peak: {peak}, "
+                f"current: {current}, block_bytes: {block_bytes}, "
+                f"util: {config.gpu_memory_utilization}"
+            )
+            # Fallback to a free-memory-based estimate when the global-device
+            # accounting is too conservative. This happens in shared or
+            # fragmented environments where `used` overstates the budget that
+            # should be charged against this process's KV cache.
+            fallback_budget_bytes = free - max(0, peak - current)
+            fallback_blocks = fallback_budget_bytes // block_bytes
+            if fallback_blocks > 0:
+                print(
+                    "num_kvcache_blocks <= 0 under utilization budget; "
+                    f"falling back to free-memory estimate. total: {total}, free: {free}, "
+                    f"used: {used}, peak: {peak}, current: {current}, "
+                    f"block_bytes: {block_bytes}, util: {config.gpu_memory_utilization}, "
+                    f"fallback_blocks: {fallback_blocks}"
+                )
+                config.num_kvcache_blocks = fallback_blocks
+            else:
+                print(
+                    "num_kvcache_blocks <= 0! "
+                    f"total: {total}, free: {free}, used: {used}, peak: {peak}, "
+                    f"current: {current}, block_bytes: {block_bytes}, "
+                    f"util: {config.gpu_memory_utilization}"
+                )
         assert config.num_kvcache_blocks > 0
         self.kv_cache = torch.zeros(2, hf_config.num_hidden_layers, config.num_kvcache_blocks, self.block_size, num_kv_heads, hf_config.head_dim)
         layer_id = 0

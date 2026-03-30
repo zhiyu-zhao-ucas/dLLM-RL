@@ -7,3 +7,12 @@ rl_trado_rb_smoke
 rb
 rl_trado_with_value
 rl_trado_with_value_no_rb
+walkthrough.md
+note.md
+implementation_plan.md
+view.ipynb
+rl_sdar_with_value
+rl_sdar_with_value_no_rb
+output_sdar.txt
+.gitignore
+.gitignore

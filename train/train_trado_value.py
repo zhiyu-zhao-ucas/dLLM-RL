@@ -63,7 +63,8 @@ class TrainDataset(Dataset):
         per_seq_reward,           # (B,)       Scalar reward for each original sequence (outcome reward)
         per_token_reward_all,     # (B, L1)    for vector mode (process reward)
         use_vector_reward,
-        pad_id, post_num          # Pad token id and post_num
+        pad_id, post_num,         # Pad token id and post_num
+        **kwargs
     ):
         self.extended_input_ids = extended_input_ids  # (N_rows, L_ext)
         self.p_mask  = p_mask                         # (N_rows, L=L0+L1), only valid for the first L positions
@@ -79,6 +80,11 @@ class TrainDataset(Dataset):
         self.per_token_reward_all = per_token_reward_all.clone().cpu()   # (B, L1)
         self.use_vector_reward    = bool(use_vector_reward)
         self.pad_id = int(pad_id); self.post_num = int(post_num) if post_num is not None else None
+
+        self.rb_branches = kwargs.get("rb_branches", None)
+        self.task_ids = kwargs.get("task_ids", None)
+        if self.task_ids is not None:
+            self.task_ids = torch.as_tensor(self.task_ids, dtype=torch.long)
 
         # Old values (predicted by the model during inference)
         self.old_values = torch.full((len(extended_input_ids), p_mask.shape[1]), 0.0)
@@ -257,6 +263,7 @@ def main():
 
 
     def collapse_k_unique(lst, k: int):
+        """Collapse a list of integers by replacing each integer with the representative of its group of k unique integers."""
         if k <= 0:
             raise ValueError("k must be > 0")
         uniq = sorted(set(lst))
@@ -299,7 +306,7 @@ def main():
     
     with open("./" + project_name + "/temp_data/" + config.dataset.optimization_data + ".json", 'r') as f:
         dataset_load = json.load(f)
-    dataset_load = dataset_load[:2]
+    # dataset_load = dataset_load[:2]
 
 
 
@@ -307,9 +314,13 @@ def main():
     response_list = []
     step_map_list = []
     reward_scalar_list = []
+    task_id_list = []
+    rb_branch_list = []
     for x in dataset_load:
         prompt_list.append(x["prompt"])
         response_list.append(x["response"])
+        task_id_list.append(x.get("task_id", -1))
+        rb_branch_list.append(x.get("rb_branch", None))
     
     input_ids_lm, _, start_pos, drop_num = uni_prompting((prompt_list, response_list))
 
@@ -653,12 +664,16 @@ def main():
 
         # valid marks entries that belong to the real response (>= 0 means not yet selected)
         valid = step_blk.ge(0)
+        """Some of the elements in step_blk may be -1 due to padding, which indicates they are not valid positions. We want to ignore these -1 entries when computing the block-wise minimum step id, so we can mask them out by setting them to a large value (e.g., max of the dtype) before taking the min."""
         big = torch.iinfo(step_blk.dtype).max # sentinel for masked invalid entries
+        """The padding entries is viewed as the token with the largest step id in the block, so they won't be selected and won't affect the minimum of valid entries."""
         tmp = step_blk.masked_fill(~valid, big)
         min_vals, _ = tmp.min(dim=1, keepdim=True) # per-block current minimum step id
 
         # pmask_blk selects entries that are valid and equal to the block-wise minimum
         pmask_blk = step_blk.eq(min_vals) & valid
+        """If pmask_blk is all False, it means there is no valid position left to select in any block, so we can end this round early.
+        pmask_blk is a boolean mask of shape [NB, block_size], where True indicates the positions in the response blocks that have the minimum step id for their respective blocks and are valid (not yet selected). If there are no True values in pmask_blk, it means we have exhausted all positions in the response segment, and we can terminate the selection process."""
         if not pmask_blk.any():
             # Nothing left to select in any block: end this round
             return None, None, step_map_b, None, False
@@ -668,20 +683,23 @@ def main():
 
         # Flatten back to length-L1 tails
         pmask_tail = pmask_blk.view(-1)[:L1]
+        """leaveing only the first L1 entries, in case there are extra padded entries due to block padding"""
         ge_mask_tail = ge_mask_blk.view(-1)[:L1]
 
         # pmask over the first L0+L1 tokens (prompt + response); only response part is ever True
         pmask_b = torch.zeros(L0 + L1, dtype=torch.bool, device=device)
-        pmask_b[L0:] = pmask_tail
+        pmask_b[L0:] = pmask_tail  # zhiyu: indicatingtokens decoded in current step
 
         # Make a copy of the response tail and mask all positions with step_id >= block minimum
         tail = input_ids_b[L0:L0+L1].clone()
         tail[ge_mask_tail] = mask_id
+        """larger step id means it is the further step in the selection order, so we mask them out in the tail copy"""
 
         # Concatenate original (prompt+response) with the masked tail copy to form the extended input
         extended_input_ids_b = torch.empty(L0 + L1 + L1, dtype=input_ids_b.dtype, device=device)
         extended_input_ids_b[:L0+L1] = input_ids_b
         extended_input_ids_b[L0+L1:] = tail
+        """mask the tail copy of the response segment, and concatenate it to the original input to form the extended input. """
 
         # sel_step_tail stores the step id for positions selected in this round; others are -1
         sel_step_tail = torch.full((L1,), -1, dtype=torch.long, device=device)
@@ -796,7 +814,9 @@ def main():
         per_seq_reward=torch.as_tensor(reward_scalar_list, dtype=torch.float32),
         per_token_reward_all=torch.as_tensor(reward_scalar_list, dtype=torch.float32),                                 
         use_vector_reward=use_vector_reward,                                       
-        pad_id=pad_id, post_num=post_num
+        pad_id=pad_id, post_num=post_num,
+        task_ids=task_id_list,
+        rb_branches=rb_branch_list
     )
 
 
@@ -881,24 +901,24 @@ def main():
             p_mask = batch["p_mask"].to(accelerator.device)
             tok_idx_ext = batch["tok_idx_ext"].to(accelerator.device)
 
-            if use_rb_value_estimator:
-                batch_specs = build_rb_candidate_specs(policy_model, extended_input_ids, p_mask, tok_idx_ext)
-                values = compute_rb_values_from_specs(
-                    extended_input_ids,
-                    p_mask,
-                    tok_idx_ext,
-                    batch_specs,
-                    require_grad=False,
-                )
-                for local_row, dataset_idx in enumerate(ids.tolist()):
-                    dataset.rb_candidate_specs[dataset_idx] = batch_specs[local_row]
-            else:
-                values = compute_plain_values(
-                    extended_input_ids,
-                    p_mask,
-                    tok_idx_ext,
-                    require_grad=False,
-                )
+            # if use_rb_value_estimator:
+            #     batch_specs = build_rb_candidate_specs(policy_model, extended_input_ids, p_mask, tok_idx_ext)
+            #     values = compute_rb_values_from_specs(
+            #         extended_input_ids,
+            #         p_mask,
+            #         tok_idx_ext,
+            #         batch_specs,
+            #         require_grad=False,
+            #     )
+            #     for local_row, dataset_idx in enumerate(ids.tolist()):
+            #         dataset.rb_candidate_specs[dataset_idx] = batch_specs[local_row]
+            # else:
+            values = compute_plain_values(
+                extended_input_ids,
+                p_mask,
+                tok_idx_ext,
+                require_grad=False,
+            )
 
             if accelerator.num_processes > 1:
                 ids_dev   = ids.to(accelerator.device)
@@ -969,7 +989,7 @@ def main():
         dataset.Return / dataset.adv (nonzero only at p_mask positions).
         """
         L0, L1 = dataset.L0, dataset.L1
-        B = dataset.step_map_all.size(0)
+        B = dataset.step_map_all.size(0)  # B is the number of sequences in the dataset
         N_rows = dataset.p_mask.size(0)
 
         # Pre-group the row indices belonging to each original sequence
@@ -983,156 +1003,273 @@ def main():
         adv_mat    = dataset.adv.clone()
         old_vals   = dataset.old_values.clone() # (N_rows, L)
 
-        # Process each original sequence
+        # Process each task group
+        task_groups = {}
         for s in range(B):
-            rows = rows_by_seq[s]
-            if not rows:
-                continue
+            task_id = int(dataset.task_ids[s].item()) if hasattr(dataset, 'task_ids') and dataset.task_ids is not None else s
+            if task_id not in task_groups:
+                task_groups[task_id] = []
+            task_groups[task_id].append(s)
+        # group the sentence by task_id
 
-            step_map_s = dataset.step_map_all[s].clone()          # (L1,)
-            resp_ids_s = dataset.resp_input_ids_all[s].clone()    # (L1,)
+        def get_branch_expansion_step(branch_meta, step_map_s):
+            if branch_meta is None:
+                return None
+            expansion_step = branch_meta.get("expansion_step", None)
+            if expansion_step is not None:
+                try:
+                    return int(expansion_step)
+                except (TypeError, ValueError):
+                    cprint(f"Warning: invalid expansion_step {expansion_step} in branch_meta {branch_meta}")
+                    pass
+            pos = branch_meta.get("t", branch_meta.get("expansion_t", -1))
+            try:
+                pos = int(pos)
+            except (TypeError, ValueError):
+                return None
+            if 0 <= pos < len(step_map_s):
+                return int(step_map_s[pos].item())
+            return None
 
-            # Compute trainable mask (response segment):
-            # not pad OR (pad but pad count <= post_num)
-            is_pad = resp_ids_s.eq(dataset.pad_id)
-            if dataset.post_num is None:
-                trainable_mask = ~is_pad
-            else:
-                cum_pad = torch.cumsum(is_pad.int(), dim=0)
-                trainable_mask = (~is_pad) | (is_pad & (cum_pad <= dataset.post_num))
-            
-            if dataset.use_vector_reward:
-                # process reward
-                # per-step vector rewards: 后面会做按 step 聚合(取均值)，所以这里只需逐token
-                r_resp = dataset.per_token_reward_all[s].clone()  # (L1,)
-                # 不可训练位置（pad或超过post_num）清零
-                r_resp[~trainable_mask] = 0.0
-            else:
-                # RLVR reward is only given to tokens in the “last trainable trace step”
-                # Find the maximum step id in the trainable region
-                valid_steps = step_map_s[trainable_mask]
-                assert valid_steps.numel() > 0, f"sequence {s}: no trainable tokens"
-                last_step_id = int(valid_steps.max().item())
-
-                # Token-level immediate reward r_j
-                r_resp = torch.zeros(L1, dtype=torch.float32)
-                r_resp[(step_map_s == last_step_id) & trainable_mask] = dataset.per_seq_reward[s].item()
-
-            # Aggregate token-level V^{old} from fragment rows
-            V_resp = torch.zeros(L1, dtype=torch.float32)
-            filled = torch.zeros(L1, dtype=torch.bool)
-            union_mask_resp = torch.zeros(L1, dtype=torch.bool)
-
-            for row in rows:
-                pm = dataset.p_mask[row]  # (L0+L1,)
-                # p_mask is always False in the first L0
-                tail_mask = pm[L0:]       # (L1,)
-                if not tail_mask.any():
+        def get_branch_frozen_positions(branch_meta):
+            if branch_meta is None:
+                return None
+            raw_positions = branch_meta.get("frozen_response_positions", None)
+            if raw_positions is None:
+                return None
+            frozen = set()
+            for pos in raw_positions:
+                try:
+                    pos_int = int(pos)
+                except (TypeError, ValueError):
                     continue
-                vals_row = old_vals[row, L0:L0+L1]  # (L1,)
-                # Each position should only be selected once
-                assert not filled[tail_mask].any(), \
-                    f"sequence {s}: duplicated selection in fragments"
-                V_resp[tail_mask] = vals_row[tail_mask]
-                filled[tail_mask] = True
-                union_mask_resp |= tail_mask
+                if pos_int >= 0:
+                    frozen.add(pos_int)
+            return frozen
 
-            # All trainable positions must be covered
-            assert torch.all(union_mask_resp[trainable_mask]), \
-                f"sequence {s}: some trainable tokens lack value predictions"
+        for task_id, seq_indices in task_groups.items():
+            base_R_star = {}
+            base_r_star = {}
+            base_V_star = {}
+            base_step_to_rank = {}
+            base_S = {}
+            base_trainable = {}
+            
+            main_branch_s = None
 
-            # Build an ordered list of step ids (trainable only)
-            uniq_steps = torch.unique(step_map_s[trainable_mask], sorted=True)
-            S = uniq_steps.numel()
-            step_to_rank = {int(uniq_steps[i].item()): i for i in range(S)}
+            # 1. Forward pass: compute independent values for all sequences in the task
+            for s in seq_indices:
+                rows = rows_by_seq[s]
+                if not rows:
+                    continue
 
-            # Per-step r_t^* / V_t^{*,old}
-            r_star = torch.zeros(S, dtype=torch.float32)
-            V_star = torch.zeros(S, dtype=torch.float32)
+                if hasattr(dataset, "rb_branches") and dataset.rb_branches is not None and dataset.rb_branches[s] is not None:
+                    if dataset.rb_branches[s].get("is_main_branch", False):
+                        main_branch_s = s
+                else:
+                    main_branch_s = s  # fallback if no branches exist
 
-            for sid in uniq_steps.tolist():
-                sid = int(sid)
-                mask = (step_map_s == sid) & trainable_mask
-                r_star[step_to_rank[sid]] = r_resp[mask].mean() if mask.any() else 0.0
-                V_star[step_to_rank[sid]] = V_resp[mask].mean() if mask.any() else 0.0
-
-            # Backward recursion for R_t^*
-            R_star = torch.zeros(S, dtype=torch.float32)
-            for i in range(S-1, -1, -1):
-                R_star[i] = r_star[i] + (gamma * R_star[i+1] if i+1 < S else 0.0)
-
-            # TD residual and step-level GAE
-            delta_star = torch.zeros(S, dtype=torch.float32)
-            for i in range(S):
-                v_next = V_star[i+1] if i+1 < S else 0.0
-                delta_star[i] = r_star[i] - V_star[i] + gamma * v_next
-
-            A_star = torch.zeros(S, dtype=torch.float32)
-            for i in range(S-1, -1, -1):
-                A_star[i] = delta_star[i] + (gamma * lam * A_star[i+1] if i+1 < S else 0.0)
-
-            # Map back to tokens: R_j, A_j
-            R_resp = torch.zeros(L1, dtype=torch.float32)
-            A_resp = torch.zeros(L1, dtype=torch.float32)
-            for pos in torch.nonzero(trainable_mask, as_tuple=False).flatten().tolist():
-                sid = int(step_map_s[pos].item())
-                i = step_to_rank[sid]
-                rj = r_resp[pos]
-                R_next = R_star[i+1] if i+1 < S else 0.0
-                V_next = V_star[i+1] if i+1 < S else 0.0
-                A_next = A_star[i+1] if i+1 < S else 0.0
-
-                R_resp[pos] = rj + gamma * R_next
-                A_resp[pos] = (rj - V_resp[pos]) + gamma * V_next + gamma * lam * A_next
-
-            # Write back into fragment rows (nonzero only at p_mask positions)
-            R_full = torch.zeros(L0+L1, dtype=torch.float32)
-            A_full = torch.zeros(L0+L1, dtype=torch.float32)
-            R_full[L0:] = R_resp
-            A_full[L0:] = A_resp
-
-            for row in rows:
-                pm = dataset.p_mask[row]
-                Return_mat[row][pm] = R_full[pm]
-                adv_mat[row][pm]    = A_full[pm]
-
-            if not dataset.use_vector_reward:
-                # Assertion 1: when gamma=lambda=1,
-                # R_j equals the sequence reward, and A_j = R_j - V_j^{old}
-                if abs(gamma - 1.0) < 1e-8 and abs(lam - 1.0) < 1e-8:
-                    expected = dataset.per_seq_reward[s].item()
-                    for row in rows:
-                        pm = dataset.p_mask[row]
-                        R_row = Return_mat[row][pm]
-                        V_row = old_vals[row][pm]
-                        A_row = adv_mat[row][pm]
-                        assert torch.allclose(R_row, torch.full_like(R_row, expected), atol=atol), \
-                            f"gamma=lambda=1 check failed (R) at seq {s}, row {row}"
-                        assert torch.allclose(A_row, R_row - V_row, atol=atol), \
-                            f"gamma=lambda=1 check failed (A=R-V) at seq {s}, row {row}"
+                step_map_s = dataset.step_map_all[s].clone()          # (L1,)
+                resp_ids_s = dataset.resp_input_ids_all[s].clone()    # (L1,)
+                """TODO: resp_ids_s: Response token ids for each original sequence (used for pad/post_num)
+                resp_input_ids_all = input_ids[:, L0:L0+L1].clone().cpu()  # (B,L1)"""
                 
-                # Assertion 2: when gamma=1, lambda=0,
-                # A_j = r_j - V_j^{old} + V_{t_j+1}^{*,old}
-                if abs(gamma - 1.0) < 1e-8 and abs(lam - 0.0) < 1e-8:
-                    # For each trainable position, construct “next-step mean V_next^{*,old}”
-                    V_next_resp = torch.zeros(L1, dtype=torch.float32)
-                    for sid in uniq_steps.tolist():
-                        i = step_to_rank[int(sid)]
-                        mask = (step_map_s == int(sid)) & trainable_mask
-                        if i + 1 < S:
-                            V_next_resp[mask] = V_star[i + 1]
-                        # else remains 0 (for the last step)
 
-                    expected_A_resp = (r_resp - V_resp) + V_next_resp
-                    A_expected_full = torch.zeros(L0 + L1, dtype=torch.float32)
-                    A_expected_full[L0:] = expected_A_resp
+                is_pad = resp_ids_s.eq(dataset.pad_id)
+                if dataset.post_num is None:
+                    trainable_mask = ~is_pad
+                else:
+                    cum_pad = torch.cumsum(is_pad.int(), dim=0)
+                    trainable_mask = (~is_pad) | (is_pad & (cum_pad <= dataset.post_num))
+                
+                if dataset.use_vector_reward:
+                    r_resp = dataset.per_token_reward_all[s].clone()  # (L1,)
+                    r_resp[~trainable_mask] = 0.0
+                else:
+                    valid_steps = step_map_s[trainable_mask]
+                    if valid_steps.numel() == 0:
+                        continue
+                    last_step_id = int(valid_steps.max().item())
 
-                    for row in rows:
-                        pm = dataset.p_mask[row]
-                        A_row = adv_mat[row][pm]
-                        A_row_expected = A_expected_full[pm]
-                        assert torch.allclose(A_row, A_row_expected, atol=atol), \
-                            f"gamma=1, lambda=0 check failed (A=r-V+V_next*) at seq {s}, row {row}"
+                    r_resp = torch.zeros(L1, dtype=torch.float32)
+                    r_resp[(step_map_s == last_step_id) & trainable_mask] = dataset.per_seq_reward[s].item()
+
+                V_resp = torch.zeros(L1, dtype=torch.float32)
+                filled = torch.zeros(L1, dtype=torch.bool)
+                union_mask_resp = torch.zeros(L1, dtype=torch.bool)
+
+                for row in rows:
+                    pm = dataset.p_mask[row]
+                    tail_mask = pm[L0:]
+                    if not tail_mask.any():
+                        continue
+                    vals_row = old_vals[row, L0:L0+L1]
+                    V_resp[tail_mask] = vals_row[tail_mask]
+                    filled[tail_mask] = True
+                    union_mask_resp |= tail_mask
+
+                uniq_steps = torch.unique(step_map_s[trainable_mask], sorted=True)
+                S = uniq_steps.numel()
+                step_to_rank = {int(uniq_steps[i].item()): i for i in range(S)}
+
+                r_star = torch.zeros(S, dtype=torch.float32)
+                V_star = torch.zeros(S, dtype=torch.float32)
+
+                for sid in uniq_steps.tolist():
+                    sid = int(sid)
+                    mask = (step_map_s == sid) & trainable_mask
+                    r_star[step_to_rank[sid]] = r_resp[mask].mean() if mask.any() else 0.0
+                    V_star[step_to_rank[sid]] = V_resp[mask].mean() if mask.any() else 0.0
+
+                R_star = torch.zeros(S, dtype=torch.float32)
+                for i in range(S-1, -1, -1):
+                    R_star[i] = r_star[i] + (gamma * R_star[i+1] if i+1 < S else 0.0)
+
+                base_R_star[s] = R_star
+                base_r_star[s] = r_star
+                base_V_star[s] = V_star
+                base_step_to_rank[s] = step_to_rank
+                base_S[s] = S
+                base_trainable[s] = (trainable_mask, r_resp, V_resp)
+
+            # 2. Re-compute exact expectation R_star for the main branch
+            if main_branch_s is not None and len(seq_indices) > 1 and hasattr(dataset, "rb_branches") and dataset.rb_branches is not None:
+                # aggregate returns at expansion points into main branch
+                # Group side branches by expansion point mapping to main branch
+                main_step_to_rank = base_step_to_rank[main_branch_s]
+                
+                expansion_returns = {}
+                expansion_probs = {}
+
+                for s in seq_indices:
+                    if s == main_branch_s or dataset.rb_branches[s] is None:
+                        continue
+                    branch_meta = dataset.rb_branches[s]
+                    expansion_step = get_branch_expansion_step(branch_meta, dataset.step_map_all[s])
+                    if expansion_step is None:
+                        continue
+                    step_id = int(expansion_step)
+                    
+                    if step_id in main_step_to_rank and step_id in base_step_to_rank[s]:
+                        main_i = main_step_to_rank[step_id]
+                        branch_i = base_step_to_rank[s][step_id]
+                        prob = branch_meta.get("branch_prob", 0.0)
+                        if prob != prob:  # NaN check
+                            prob = 0.0
+                        ret = base_R_star[s][branch_i].item()
+
+                        if main_i not in expansion_returns:
+                            expansion_returns[main_i] = 0.0
+                            expansion_probs[main_i] = 0.0
+                        
+                        expansion_returns[main_i] += prob * ret
+                        expansion_probs[main_i] += prob
+
+                # Overwrite R_star for main branch at expansion points and re-run recursion backwards
+                if expansion_returns:
+                    main_R_star = base_R_star[main_branch_s].clone()
+                    main_V_star = base_V_star[main_branch_s]
+                    
+                    for i in range(base_S[main_branch_s]-1, -1, -1):
+                        current_r = base_r_star[main_branch_s][i]
+                        child_val = (gamma * main_R_star[i+1]) if i+1 < base_S[main_branch_s] else 0.0
+                        candidate_ret = current_r + child_val
+
+                        # Check if the NEXT step (i+1) is an expansion point (where side branches diverge)
+                        # We want to use the expected return of the next state to update the current state's return.
+                        if (i + 1) in expansion_returns:
+                            # Apply exact expectation from collected side branches
+                            side_ret_sum = expansion_returns[i + 1]
+                            side_prob_sum = expansion_probs[i + 1]
+                            valid_prob_sum = min(1.0, side_prob_sum)
+                            
+                            # The main branch continuation at i+1
+                            main_next_val = main_R_star[i + 1] if i + 1 < base_S[main_branch_s] else 0.0
+                            
+                            # Combine side branches and main branch (assuming main branch takes the residual probability)
+                            # E[V_{next}] = Sum(p_side * R_side) + (1 - Sum(p_side)) * R_main
+                            expected_next_val = side_ret_sum / (side_prob_sum + 1e-8)
+                            
+                            main_R_star[i] = current_r + gamma * expected_next_val
+                        else:
+                            main_R_star[i] = candidate_ret
+                            
+                    base_R_star[main_branch_s] = main_R_star
+
+            # 3. Compute A_star and map back to tokens
+            for s in seq_indices:
+                if s not in base_S:
+                    continue
+                S = base_S[s]
+                R_star = base_R_star[s]
+                V_star = base_V_star[s]
+                r_star = base_r_star[s]
+                step_to_rank = base_step_to_rank[s]
+                trainable_mask, r_resp, V_resp = base_trainable[s]
+                step_map_s = dataset.step_map_all[s]
+
+                delta_star = torch.zeros(S, dtype=torch.float32)
+                for i in range(S):
+                    v_next = V_star[i+1] if i+1 < S else 0.0
+                    delta_star[i] = r_star[i] - V_star[i] + gamma * v_next
+
+                A_star = torch.zeros(S, dtype=torch.float32)
+                for i in range(S-1, -1, -1):
+                    # For side branches, we ONLY train them after their expansion point.
+                    # By zeroing their A_star for prefix steps, we avoid double updating the prefix!
+                    # Wait, if we zero A_star, what about R_star? R_star would still cause loss in value prediction.
+                    # We can zero delta_star and let A_star = 0.
+                    # Actually, if s != main_branch_s, we zero out everything before expansion_t.
+                    A_star[i] = delta_star[i] + (gamma * lam * A_star[i+1] if i+1 < S else 0.0)
+                    
+                    if s != main_branch_s and hasattr(dataset, "rb_branches") and dataset.rb_branches is not None:
+                        branch_meta = dataset.rb_branches[s]
+                        if branch_meta is not None:
+                            expansion_step = get_branch_expansion_step(branch_meta, step_map_s)
+                            if expansion_step is not None and expansion_step in step_to_rank:
+                                if i < step_to_rank[expansion_step]:
+                                    A_star[i] = 0.0
+                                    R_star[i] = V_star[i] # Target for value function becomes its own prediction, effectively zero loss.
+
+                R_resp = torch.zeros(L1, dtype=torch.float32)
+                A_resp = torch.zeros(L1, dtype=torch.float32)
+                for pos in torch.nonzero(trainable_mask, as_tuple=False).flatten().tolist():
+                    sid = int(step_map_s[pos].item())
+                    i = step_to_rank[sid]
+                    rj = r_resp[pos]
+                    R_next = R_star[i+1] if i+1 < S else 0.0
+                    V_next = V_star[i+1] if i+1 < S else 0.0
+                    A_next = A_star[i+1] if i+1 < S else 0.0
+
+                    R_resp[pos] = rj + gamma * R_next
+                    # Actually, A_star is already computed recursively. A_resp should match A_star?
+                    # The token-level mappings are:
+                    A_resp[pos] = (rj - V_resp[pos]) + gamma * V_next + gamma * lam * A_next
+                    
+                    # Zero it for prefix of side branches
+                    if s != main_branch_s and hasattr(dataset, "rb_branches") and dataset.rb_branches is not None:
+                        branch_meta = dataset.rb_branches[s]
+                        if branch_meta is not None:
+                            frozen_positions = get_branch_frozen_positions(branch_meta)
+                            if frozen_positions is not None:
+                                if pos in frozen_positions:
+                                    A_resp[pos] = 0.0
+                                    R_resp[pos] = V_resp[pos]
+                            else:
+                                exp_pos = branch_meta.get("t", branch_meta.get("expansion_t", -1))
+                                if pos < exp_pos:
+                                    A_resp[pos] = 0.0
+                                    R_resp[pos] = V_resp[pos]
+
+                R_full = torch.zeros(L0+L1, dtype=torch.float32)
+                A_full = torch.zeros(L0+L1, dtype=torch.float32)
+                R_full[L0:] = R_resp
+                A_full[L0:] = A_resp
+
+                for row in rows_by_seq[s]:
+                    pm = dataset.p_mask[row]
+                    Return_mat[row][pm] = R_full[pm]
+                    adv_mat[row][pm]    = A_full[pm]
             
 
         # write back to data

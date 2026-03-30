@@ -12,7 +12,7 @@ import torch.profiler as torch_profiler
 
 from jetengine_ext.config import Config
 from jetengine_ext.sampling_params import SamplingParams
-from jetengine_ext.engine.sequence import Sequence, RunType
+from jetengine_ext.engine.sequence import ReplayBranchRequest, Sequence, RunType
 from jetengine_ext.engine.scheduler import Scheduler
 from jetengine_ext.engine.model_runner import ModelRunner
 from jetengine_ext.utils.loader import load_from_hf_model
@@ -91,19 +91,25 @@ class LLMEngine:
         load_from_hf_model(self.model_runner.model, hf_model=hf_model)
 
     def exit(self):
+        if not hasattr(self, "model_runner"):
+            return
         self.model_runner.call("exit")
         del self.model_runner
         for p in self.ps:
             p.join()
+        self.ps = []
 
-    def add_request(self, prompt: str | list[int], sampling_params: SamplingParams):
-        if isinstance(prompt, str):
-            prompt = self.tokenizer.encode(prompt)
-        if isinstance(prompt, list):
-            if self.tokenizer.pad_token_id in prompt:
-                start = prompt.index(self.tokenizer.pad_token_id) + 1
-                prompt = prompt[start:]
-        seq = Sequence(prompt, self.config.mask_token_id, sampling_params)
+    def add_request(self, prompt: str | list[int] | ReplayBranchRequest, sampling_params: SamplingParams):
+        if isinstance(prompt, ReplayBranchRequest):
+            seq = Sequence.from_replay_request(prompt, self.config.mask_token_id, sampling_params)
+        else:
+            if isinstance(prompt, str):
+                prompt = self.tokenizer.encode(prompt)
+            if isinstance(prompt, list):
+                if self.tokenizer.pad_token_id in prompt:
+                    start = prompt.index(self.tokenizer.pad_token_id) + 1
+                    prompt = prompt[start:]
+            seq = Sequence(prompt, self.config.mask_token_id, sampling_params)
         seq.eos_token_id = self.tokenizer.eos_token_id
         self.scheduler.add(seq)
 
@@ -118,7 +124,13 @@ class LLMEngine:
         #finished_outputs = [(seq.seq_id, seq.completion_token_ids) for seq in scheduled_seqs if seq.is_finished]
         
         finished_outputs = [
-            (seq.seq_id, seq.completion_token_ids, seq.first_unmask_steps)
+            (
+                seq.seq_id,
+                seq.completion_token_ids,
+                seq.first_unmask_steps,
+                seq.rb_candidates,
+                seq.rb_snapshots,
+            )
             for seq in scheduled_seqs
             if seq.is_finished
         ]
@@ -157,6 +169,21 @@ class LLMEngine:
         ids = self._clean_token_ids(token_ids)
         # skip_special_tokens can be True or False; doesn't affect the None issue
         return self.tokenizer.decode(ids, skip_special_tokens=False)
+
+    def _format_outputs(self, outputs_by_seq):
+        results = []
+        for item in [outputs_by_seq[seq_id] for seq_id in sorted(outputs_by_seq)]:
+            result = {
+                "text": self._safe_decode(item["token_ids"]),
+                "token_ids": self._clean_token_ids(item["token_ids"]),
+                "first_unmask_times": item["unmask_times"],
+            }
+            if item.get("rb_candidates") is not None:
+                result["rb_candidates"] = item["rb_candidates"]
+            if item.get("rb_snapshots") is not None:
+                result["rb_snapshots"] = item["rb_snapshots"]
+            results.append(result)
+        return results
     
 
 
@@ -212,22 +239,19 @@ class LLMEngine:
 
                 #for seq_id, token_ids in output:
                 #    outputs[seq_id] = token_ids
-                for seq_id, token_ids, unmask_times in output:
-                    outputs[seq_id] = {"token_ids": token_ids, "unmask_times": unmask_times}
+                for seq_id, token_ids, unmask_times, rb_candidates, rb_snapshots in output:
+                    outputs[seq_id] = {
+                        "token_ids": token_ids,
+                        "unmask_times": unmask_times,
+                        "rb_candidates": rb_candidates,
+                        "rb_snapshots": rb_snapshots,
+                    }
                     if use_tqdm:
                         pbar.update(1)
 
         #outputs = [outputs[seq_id] for seq_id in sorted(outputs)]
         #outputs = [{"text": self.tokenizer.decode(token_ids), "token_ids": token_ids} for token_ids in outputs]
-        outputs = [outputs[seq_id] for seq_id in sorted(outputs)]
-        outputs = [
-            {
-                "text": self._safe_decode(item["token_ids"]),
-                "token_ids": self._clean_token_ids(item["token_ids"]),
-                "first_unmask_times": item["unmask_times"],   # 与 token_ids 等长
-            }
-            for item in outputs
-        ]
+        outputs = self._format_outputs(outputs)
 
         if use_tqdm:
             pbar.close()
@@ -307,20 +331,15 @@ class LLMEngine:
 
                 #for seq_id, token_ids in output:
                 #    outputs[seq_id] = token_ids
-                for seq_id, token_ids, unmask_times in output:
-                    outputs[seq_id] = {"token_ids": token_ids, "unmask_times": unmask_times}
+                for seq_id, token_ids, unmask_times, rb_candidates, rb_snapshots in output:
+                    outputs[seq_id] = {
+                        "token_ids": token_ids,
+                        "unmask_times": unmask_times,
+                        "rb_candidates": rb_candidates,
+                        "rb_snapshots": rb_snapshots,
+                    }
 
-        #outputs_list = [outputs[seq_id] for seq_id in sorted(outputs)]
-        #results = [{"text": self.tokenizer.decode(token_ids), "token_ids": token_ids} for token_ids in outputs_list]
-        outputs_list = [outputs[seq_id] for seq_id in sorted(outputs)]
-        results = [
-            {
-                "text": self._safe_decode(item["token_ids"]),
-                "token_ids": self._clean_token_ids(item["token_ids"]),
-                "first_unmask_times": item["unmask_times"],
-            }
-            for item in outputs_list
-        ]
+        results = self._format_outputs(outputs)
 
         if use_tqdm:
             pbar.close()

@@ -1,0 +1,118 @@
+🚨 Config not found for sdar. You can manually add it to HARDCODED_CONFIG_FOR_MODELS in utils/args_doc.py
+🚨 Config not found for sdar. You can manually add it to HARDCODED_CONFIG_FOR_MODELS in utils/args_doc.py
+🚨 `store_kv` is part of SDARModel.forward's signature, but not documented. Make sure to add it to the docstring of the function in /scratch1/zhiyu/code/dLLM-RL/models/sdar/modeling_sdar.py.
+🚨 Config not found for sdar. You can manually add it to HARDCODED_CONFIG_FOR_MODELS in utils/args_doc.py
+🚨 Config not found for sdar. You can manually add it to HARDCODED_CONFIG_FOR_MODELS in utils/args_doc.py
+🚨 Config not found for sdar. You can manually add it to HARDCODED_CONFIG_FOR_MODELS in utils/args_doc.py
+🚨 Config not found for sdar. You can manually add it to HARDCODED_CONFIG_FOR_MODELS in utils/args_doc.py
+🚨 Config not found for sdar. You can manually add it to HARDCODED_CONFIG_FOR_MODELS in utils/args_doc.py
+🚨 `store_kv` is part of SDARModel.forward's signature, but not documented. Make sure to add it to the docstring of the function in /scratch1/zhiyu/code/dLLM-RL/models/sdar/modeling_sdar.py.
+🚨 Config not found for sdar. You can manually add it to HARDCODED_CONFIG_FOR_MODELS in utils/args_doc.py
+🚨 Config not found for sdar. You can manually add it to HARDCODED_CONFIG_FOR_MODELS in utils/args_doc.py
+🚨 Config not found for sdar. You can manually add it to HARDCODED_CONFIG_FOR_MODELS in utils/args_doc.py
+[debug] Loading rollout script with config: ['trado_rl_rollout.py', 'config=../configs/rl_trado_with_value.yaml', 'experiment.function=train', 'evaluation.block_size=None', 'evaluation.top_k=None', 'evaluation.remasking_strategy=None', 'experiment.current_epoch=1']
+[debug] tensor_parallel_size: 4
+[debug] CUDA_VISIBLE_DEVICES: 0,1,5,6
+RB Rollout Enabled: dynamically branching up to 16 samples...
+Stage 1: Generating original sequences...
+rb_enabled=True, num_prompts=64, tensor_parallel_size=4, max_active=256, block_size=4, top_k=0, top_p=1.0, temperature=1.0, remasking_strategy=low_confidence_dynamic, dynamic_threshold=0.9
+🚨 Config not found for sdar. You can manually add it to HARDCODED_CONFIG_FOR_MODELS in utils/args_doc.py
+🚨 Config not found for sdar. You can manually add it to HARDCODED_CONFIG_FOR_MODELS in utils/args_doc.py
+🚨 `store_kv` is part of SDARModel.forward's signature, but not documented. Make sure to add it to the docstring of the function in /scratch1/zhiyu/code/dLLM-RL/models/sdar/modeling_sdar.py.
+🚨 Config not found for sdar. You can manually add it to HARDCODED_CONFIG_FOR_MODELS in utils/args_doc.py
+🚨 Config not found for sdar. You can manually add it to HARDCODED_CONFIG_FOR_MODELS in utils/args_doc.py
+🚨 Config not found for sdar. You can manually add it to HARDCODED_CONFIG_FOR_MODELS in utils/args_doc.py
+[worker pid=490113] CVD=0,1,5,6, port=45765, prompts=64
+Loading CausalLM for probability computation on cuda:0...
+🚨 `store_kv` is part of SDARModel.forward's signature, but not documented. Make sure to add it to the docstring of the function in /scratch1/zhiyu/.cache/huggingface/modules/transformers_modules/Gen-Verse/TraDo-4B-Instruct/d350259d64abf9219362ccb1435d68910744eea7/modeling_sdar.py.
+CausalLM loaded. Processing 64 initial sequences...
+  Seq 0: 32 expansion points, computing probs...
+    ... processed 4/32 prefixes
+    ... processed 24/32 prefixes
+  Seq 1: 32 expansion points, computing probs...
+    ... processed 4/32 prefixes
+    ... processed 24/32 prefixes
+  Seq 2: 32 expansion points, computing probs...
+    ... processed 4/32 prefixes
+    ... processed 24/32 prefixes
+  Seq 3: 32 expansion points, computing probs...
+    ... processed 4/32 prefixes
+    ... processed 24/32 prefixes
+  Seq 4: 32 expansion points, computing probs...
+    ... processed 4/32 prefixes
+    ... processed 24/32 prefixes
+  Seq 5: 32 expansion points, computing probs...
+    ... processed 4/32 prefixes
+    ... processed 24/32 prefixes
+  Seq 6: 32 expansion points, computing probs...
+    ... processed 4/32 prefixes
+    ... processed 24/32 prefixes
+  Seq 7: 32 expansion points, computing probs...
+    ... processed 4/32 prefixes
+    ... processed 24/32 prefixes
+  Seq 8: 32 expansion points, computing probs...
+    ... processed 4/32 prefixes
+    ... processed 24/32 prefixes
+  Seq 9: 32 expansion points, computing probs...
+    ... processed 4/32 prefixes
+    ... processed 24/32 prefixes
+  Seq 10: 32 expansion points, computing probs...
+    ... processed 4/32 prefixes
+    ... processed 24/32 prefixes
+  Seq 11: 32 expansion points, computing probs...
+    ... processed 4/32 prefixes
+    ... processed 24/32 prefixes
+  Seq 12: 32 expansion points, computing probs...
+    ... processed 4/32 prefixes
+    ... processed 24/32 prefixes
+  Seq 13: 32 expansion points, computing probs...
+    ... processed 4/32 prefixes
+    ... processed 24/32 prefixes
+  Seq 14: 32 expansion points, computing probs...
+    ... processed 4/32 prefixes
+    ... processed 24/32 prefixes
+  Seq 15: 32 expansion points, computing probs...
+    ... processed 4/32 prefixes
+    ... processed 24/32 prefixes
+  Seq 16: 32 expansion points, computing probs...
+    ... processed 4/32 prefixes
+    ... processed 24/32 prefixes
+  Seq 17: 32 expansion points, computing probs...
+    ... processed 4/32 prefixes
+    ... processed 24/32 prefixes
+  Seq 18: 32 expansion points, computing probs...
+    ... processed 4/32 prefixes
+    ... processed 24/32 prefixes
+  Seq 19: 32 expansion points, computing probs...
+    ... processed 4/32 prefixes
+    ... processed 24/32 prefixes
+  Seq 20: 32 expansion points, computing probs...
+    ... processed 4/32 prefixes
+    ... processed 24/32 prefixes
+  Seq 21: 32 expansion points, computing probs...
+    ... processed 4/32 prefixes
+    ... processed 24/32 prefixes
+  Seq 22: 32 expansion points, computing probs...
+    ... processed 4/32 prefixes
+    ... processed 24/32 prefixes
+  Seq 23: 32 expansion points, computing probs...
+    ... processed 4/32 prefixes
+    ... processed 24/32 prefixes
+🚨 Config not found for sdar. You can manually add it to HARDCODED_CONFIG_FOR_MODELS in utils/args_doc.py
+🚨 Config not found for sdar. You can manually add it to HARDCODED_CONFIG_FOR_MODELS in utils/args_doc.py
+🚨 `store_kv` is part of SDARModel.forward's signature, but not documented. Make sure to add it to the docstring of the function in /scratch1/zhiyu/code/dLLM-RL/models/sdar/modeling_sdar.py.
+🚨 Config not found for sdar. You can manually add it to HARDCODED_CONFIG_FOR_MODELS in utils/args_doc.py
+🚨 Config not found for sdar. You can manually add it to HARDCODED_CONFIG_FOR_MODELS in utils/args_doc.py
+🚨 Config not found for sdar. You can manually add it to HARDCODED_CONFIG_FOR_MODELS in utils/args_doc.py
+🚨 Config not found for sdar. You can manually add it to HARDCODED_CONFIG_FOR_MODELS in utils/args_doc.py
+🚨 Config not found for sdar. You can manually add it to HARDCODED_CONFIG_FOR_MODELS in utils/args_doc.py
+🚨 `store_kv` is part of SDARModel.forward's signature, but not documented. Make sure to add it to the docstring of the function in /scratch1/zhiyu/code/dLLM-RL/models/sdar/modeling_sdar.py.
+🚨 Config not found for sdar. You can manually add it to HARDCODED_CONFIG_FOR_MODELS in utils/args_doc.py
+🚨 Config not found for sdar. You can manually add it to HARDCODED_CONFIG_FOR_MODELS in utils/args_doc.py
+🚨 Config not found for sdar. You can manually add it to HARDCODED_CONFIG_FOR_MODELS in utils/args_doc.py
+🚨 Config not found for sdar. You can manually add it to HARDCODED_CONFIG_FOR_MODELS in utils/args_doc.py
+🚨 Config not found for sdar. You can manually add it to HARDCODED_CONFIG_FOR_MODELS in utils/args_doc.py
+🚨 `store_kv` is part of SDARModel.forward's signature, but not documented. Make sure to add it to the docstring of the function in /scratch1/zhiyu/code/dLLM-RL/models/sdar/modeling_sdar.py.
+🚨 Config not found for sdar. You can manually add it to HARDCODED_CONFIG_FOR_MODELS in utils/args_doc.py
+🚨 Config not found for sdar. You can manually add it to HARDCODED_CONFIG_FOR_MODELS in utils/args_doc.py
+🚨 Config not found for sdar. You can manually add it to HARDCODED_CONFIG_FOR_MODELS in utils/args_doc.py

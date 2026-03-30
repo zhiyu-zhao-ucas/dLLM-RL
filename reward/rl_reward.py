@@ -121,6 +121,12 @@ if __name__ == "__main__":
                 data_i["reward"] = rewards[j]
                 data_i["response"] = data[i]["full_output"][j]
                 data_i["step_map"] = data[i]["step_map"][j]
+                if "response_token_ids" in data[i] and j < len(data[i]["response_token_ids"]):
+                    data_i["response_token_ids"] = data[i]["response_token_ids"][j]
+                data_i["response_length"] = data[i]["response_length"][j]
+                data_i["task_id"] = i
+                if "rb_branches" in data[i] and j < len(data[i]["rb_branches"]):
+                    data_i["rb_branch"] = data[i]["rb_branches"][j]
                 final_data.append(data_i)
         
         if config.experiment.function == "evaluation":

@@ -28,8 +28,12 @@ import json
 from termcolor import cprint
 import random
 import torch.multiprocessing as mp
+import numpy as np
 from jinja2 import Template
 import torch
+import sys
+import gc
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from omegaconf import DictConfig, ListConfig, OmegaConf
 def get_config():
@@ -110,7 +114,7 @@ def _patch_safe_destroy():
 
 def _llm_worker_run(args):
     (model_path, tp, block_size, sampling_kwargs, vis_ids,
-     prompts_slice, indices_slice, enforce_eager, max_active, store_port) = args
+     prompts_slice, indices_slice, enforce_eager, max_active, store_port, gpu_util) = args
 
     import os
     # 1) Setup environment (critical for correct worker behavior)
@@ -166,27 +170,32 @@ def _llm_worker_run(args):
         tensor_parallel_size=tp,
         mask_token_id=151669,
         block_length=block_size,
-        gpu_memory_utilization=0.9
+        gpu_memory_utilization=gpu_util
     )
     sp = SamplingParams(**sampling_kwargs)
     outs = llm.generate_streaming(prompts_slice, sp, max_active=max_active)
     #seq = [o["text"] for o in outs]
     #print(outs[0]["first_unmask_times"])
-    triples = []
+    records = []
     for j, o in enumerate(outs):
-        triples.append((
+        records.append((
             indices_slice[j],          # Global index (used to restore original order)
             o["text"],                 # Generated text
-            o.get("first_unmask_times", None)  # Optional time series aligned with completion tokens
+            o.get("first_unmask_times", None),  # Optional time series aligned with completion tokens
+            o.get("token_ids", None),
+            o.get("rb_candidates", None),
+            o.get("rb_snapshots", None),
         ))
 
     try:
-        if hasattr(llm, "shutdown"):
+        if hasattr(llm, "exit"):
+            llm.exit()
+        elif hasattr(llm, "shutdown"):
             llm.shutdown()
     except Exception:
         pass
 
-    return triples
+    return records
 
 
 
@@ -198,7 +207,7 @@ def _llm_worker_entry(args, out_q):
     except Exception:
         out_q.put(("err", {
             "pid": os.getpid(),
-            "port": args[-1],  # store_port
+            "port": args[9],  # store_port
             "traceback": traceback.format_exc(),
         }))
 
@@ -250,7 +259,7 @@ if __name__ == "__main__":
 
 
 
-    from transformers import AutoTokenizer, AutoModelForCausalLM
+    from transformers import AutoTokenizer
 
     # --- graceful shutdown & unique port ---
     import os, sys, atexit, signal, torch.distributed as dist
@@ -284,8 +293,11 @@ if __name__ == "__main__":
         # 2.1) Shutdown JetEngine engine (if API available)
         global _llm
         try:
-            if _llm is not None and hasattr(_llm, "shutdown"):
-                _llm.shutdown()
+            if _llm is not None:
+                if hasattr(_llm, "exit"):
+                    _llm.exit()
+                elif hasattr(_llm, "shutdown"):
+                    _llm.shutdown()
         except Exception:
             pass
         # 2.3) Kill/join child processes
@@ -317,6 +329,7 @@ if __name__ == "__main__":
 
 
 
+    """处理prompt和参数"""
     config = get_config()
 
     try:
@@ -378,6 +391,7 @@ if __name__ == "__main__":
         outputs_name = "eval-" + pretrained_model.replace("/", ".") + "-" + dataset
     
 
+    """前面都是在处理prompt和参数"""
     
 
     with open("../data/" + dataset + ".json", 'r') as f:
@@ -408,57 +422,17 @@ if __name__ == "__main__":
     # --------------------------- RB Logic Start ---------------------------
     rb_enabled = getattr(config.rollout, "rb_rollout", False)
     rb_top_k   = getattr(config.rollout, "rb_top_k", 3)
-    rb_tokens_map = {}
+    rb_dynamic_threshold = getattr(config.rollout, "rb_dynamic_threshold", 0.9)
+    rb_max_expansion_points = getattr(config.rollout, "rb_max_expansion_points", 32)
 
     if rb_enabled:
-        cprint(f"RB Rollout Enabled: Pre-computing top-{rb_top_k} tokens...", "yellow")
-        
-        rb_prompts = []
-        # Replicating logic to build prompt strings for pre-computation
-        for i in range(num):
-             curr_sys_prompt = system_prompts
-             if code_task:
-                 if data[i].get("test_method") == "stdio":
-                     curr_sys_prompt = system_prompts_stdio
-                 else:
-                     curr_sys_prompt = system_prompts_function + data[i].get("prefix", "")
-             
-             prompt = Template(curr_sys_prompt).render(problem = data[i]["question"])
-             rb_prompts.append(prompt)
-             
-        # Batch inference with Transformers
-        rb_model = AutoModelForCausalLM.from_pretrained(
-            model_path, 
-            torch_dtype=torch.bfloat16, 
-            device_map="auto",
-            trust_remote_code=True
-        ).eval()
-        
-        # Batch size for pre-computation
-        rb_bs = 8
-        for i in range(0, num, rb_bs):
-             chunk = rb_prompts[i:i+rb_bs]
-             inps = tokenizer(chunk, return_tensors="pt", padding=True, padding_side="left").to(rb_model.device)
-             with torch.no_grad():
-                 out = rb_model(**inps)
-                 # Get top-k tokens for the last position
-                 v, idx = torch.topk(out.logits[:, -1, :], k=rb_top_k)
-             
-             for local_j, indices in enumerate(idx):
-                 global_idx = i + local_j
-                 # Decode tokens (cleanly)
-                 rb_tokens_map[global_idx] = [tokenizer.decode([tk]) for tk in indices.tolist()]
-                 
-        del rb_model
-        torch.cuda.empty_cache()
-        cprint("RB Pre-computation done. Model unloaded.", "green")
+        cprint(f"RB Rollout Enabled: dynamically branching up to {config.rollout.num_response_per_task} samples...", "yellow")
     # --------------------------- RB Logic End ---------------------------
 
     # initialization
     generation_prompts = []
     prefix_list = []
     index_list = []
-    forced_tokens_list = [] # Store tokens forced by RB to prepend later
 
     for i in range(num):
         # preprocess
@@ -472,221 +446,476 @@ if __name__ == "__main__":
         
         base_prompt = get_prompt(data[i])
         
-        # Determine prompts for k samples
-        current_prompts = []
-        current_forced = []
-        
-        if rb_enabled and i in rb_tokens_map:
-            top_toks = rb_tokens_map[i]
-            for k in range(k_sample):
-                if k < len(top_toks):
-                    token = top_toks[k]
-                    current_prompts.append(base_prompt + token)
-                    current_forced.append(token)
-                else:
-                    current_prompts.append(base_prompt)
-                    current_forced.append("")
+        if rb_enabled:
+            generation_prompts.append(base_prompt)
+            index_list.append(i)
         else:
-            current_prompts = [base_prompt] * k_sample
-            current_forced  = [""] * k_sample
-
-        generation_prompts.extend(current_prompts)
-        forced_tokens_list.extend(current_forced)
-        
-        index_list = index_list + [i] * k_sample
+            generation_prompts.extend([base_prompt] * k_sample)
+            index_list.extend([i] * k_sample)
+            
         data[i]["full_output"] = []
         data[i]["step_map"] = []
+        data[i]["response_token_ids"] = []
         data[i]["extracted_output"] = []
         data[i]["response_length"] = []
         data[i]["prompt"] = base_prompt
+        if rb_enabled:
+            data[i]["rb_branches"] = [] # Store branch metadata
 
     
 
 
 
 
-    # --------------------------- 1. shuffle --------------------------
-    cprint("start generation...", "green")
+    def run_generation(
+        prompts_to_run,
+        indices_to_run,
+        collect_rb_candidates=False,
+        max_groups_override=None,
+        max_active_override=None,
+        retry_depth=0,
+    ):
+        cprint(f"rb_enabled={rb_enabled}, num_prompts={len(prompts_to_run)}, tensor_parallel_size={config.rollout.tensor_parallel_size}, max_active={config.rollout.max_active}, block_size={block_size}, top_k={config.rollout.top_k}, top_p={config.rollout.top_p}, temperature={config.rollout.temperature}, remasking_strategy={config.rollout.remasking_strategy}, dynamic_threshold={config.rollout.dynamic_threshold}", "cyan")
+        N_gen = len(prompts_to_run)
+        if N_gen == 0:
+            return []
+            
+        shuffled_idx = list(range(N_gen))
+        random.shuffle(shuffled_idx)
+        shuffled_prompts = [prompts_to_run[i] for i in shuffled_idx]
+        shuffled_original = [indices_to_run[i] for i in shuffled_idx]
 
-    all_prompts = generation_prompts
-    N = len(all_prompts)
-
-    shuffled_idx     = list(range(N))
-    random.shuffle(shuffled_idx)
-    shuffled_prompts = [all_prompts[i] for i in shuffled_idx]
-
-
-    import torch, math
-    print(f"[preflight] CUDA_VISIBLE_DEVICES={os.environ.get('CUDA_VISIBLE_DEVICES')}")
-    print(f"[preflight] parent sees torch.cuda.device_count()={torch.cuda.device_count()}")
-
-    cvd = os.environ.get("CUDA_VISIBLE_DEVICES")
-    if cvd:
-        visible_gpus = [x.strip() for x in cvd.split(",") if x.strip() != ""]
-        device_ids = [int(x) for x in visible_gpus]         
-    else:
-        device_ids = list(range(torch.cuda.device_count()))
-    
-    gpu_num = len(device_ids)     
-    tp = int(config.rollout.tensor_parallel_size)
-    assert gpu_num >= tp, f"Visible GPUs ({gpu_num}) < tensor_parallel_size ({tp})."
-    assert gpu_num >= 1, "No GPU visible"
-    if tp > 1:
-        ngroups = 1
-    else:
-        ngroups = max(1, gpu_num // max(1, tp))
-    
-    groups = [ device_ids[i*tp : (i+1)*tp] for i in range(ngroups) ]
-
-    sampling_kwargs = dict(
-        temperature          = config.rollout.temperature,
-        topk                 = config.rollout.top_k,
-        topp                 = config.rollout.top_p,
-        max_tokens           = config.rollout.max_token,
-        remasking_strategy   = config.rollout.remasking_strategy,
-        block_length         = block_size,
-        denoising_steps      = config.rollout.denoising_steps_per_block,
-        dynamic_threshold    = config.rollout.dynamic_threshold
-    )
-    max_active_local = config.rollout.max_active
-
-    def _chunk_by_groups(lst, ng):
-        L = len(lst)
-        if ng <= 1: return [lst]
-        chunk_size = math.ceil(L / ng)
-        return [ lst[i*chunk_size : min((i+1)*chunk_size, L)] for i in range(ng) ]
-
-    prompt_chunks = _chunk_by_groups(shuffled_prompts, ngroups)
-    index_chunks  = _chunk_by_groups(shuffled_idx,     ngroups)
-
-    for a, b in zip(prompt_chunks, index_chunks):
-        assert len(a) == len(b)
-
-    seq_pairs = []
-
-    if ngroups == 1:
-        from jetengine_ext.llm import LLM
-        from jetengine_ext.sampling_params import SamplingParams
-
-        os.environ["CUDA_VISIBLE_DEVICES"] = ",".join(map(str, groups[0]))
-        import torch
-        torch.cuda.set_device(0)
-
-        if config.rollout.tensor_parallel_size > 1:
-            enforce_eager = False
+        import torch, math
+        cvd = os.environ.get("CUDA_VISIBLE_DEVICES")
+        if cvd:
+            visible_gpus = [x.strip() for x in cvd.split(",") if x.strip() != ""]
+            device_ids = [int(x) for x in visible_gpus]         
         else:
-            enforce_eager = True
-        llm = LLM(
-            model_path,
-            enforce_eager=enforce_eager,
-            tensor_parallel_size=config.rollout.tensor_parallel_size,
-            mask_token_id=151669,   # Optional: only needed for masked/diffusion models
-            block_length=block_size,
-            gpu_memory_utilization=0.9
-        )
-        _llm = llm
+            device_ids = list(range(torch.cuda.device_count()))
 
-        # Set sampling/generation parameters
-        sampling_params = SamplingParams(
-            temperature=config.rollout.temperature,
-            topk=config.rollout.top_k,
-            topp=config.rollout.top_p,
-            max_tokens=config.rollout.max_token,
-            remasking_strategy=config.rollout.remasking_strategy,
-            block_length=block_size,
-            denoising_steps=config.rollout.denoising_steps_per_block,
-            dynamic_threshold=config.rollout.dynamic_threshold
+        def _sort_devices_by_free_memory(device_list):
+            if len(device_list) <= 1:
+                return device_list
+            try:
+                import subprocess
+                cmd = [
+                    "nvidia-smi",
+                    "--query-gpu=index,memory.free",
+                    "--format=csv,noheader,nounits",
+                ]
+                raw = subprocess.check_output(cmd, text=True, stderr=subprocess.DEVNULL)
+                free_by_gpu = {}
+                for line in raw.strip().splitlines():
+                    parts = [p.strip() for p in line.split(",")]
+                    if len(parts) < 2:
+                        continue
+                    try:
+                        free_by_gpu[int(parts[0])] = int(parts[1])
+                    except ValueError:
+                        continue
+                ranked = sorted(
+                    device_list,
+                    key=lambda gpu_id: free_by_gpu.get(int(gpu_id), -1),
+                    reverse=True,
+                )
+                if ranked != device_list:
+                    cprint(
+                        f"Reordered GPUs by free memory: {device_list} -> {ranked}",
+                        "yellow",
+                    )
+                return ranked
+            except Exception as exc:
+                cprint(f"Could not query GPU free memory, keeping original order: {exc}", "yellow")
+                return device_list
+
+        device_ids = _sort_devices_by_free_memory(device_ids)
+        
+        gpu_num = len(device_ids)     
+        tp = int(config.rollout.tensor_parallel_size)
+        if tp > 1:
+            ngroups = 1
+        else:
+            ngroups = max(1, gpu_num // max(1, tp))
+        ngroups = min(ngroups, max(1, N_gen))
+        if max_groups_override is not None:
+            ngroups = min(ngroups, max(1, int(max_groups_override)))
+        config_max_groups = getattr(config.rollout, "max_generation_groups", None)
+        if config_max_groups is not None:
+            ngroups = min(ngroups, max(1, int(config_max_groups)))
+        
+        groups = [ device_ids[i*tp : (i+1)*tp] for i in range(ngroups) ]
+
+        sampling_kwargs = dict(
+            temperature          = config.rollout.temperature,
+            topk                 = config.rollout.top_k,
+            topp                 = config.rollout.top_p,
+            max_tokens           = config.rollout.max_token,
+            collect_rb_candidates= collect_rb_candidates,
+            rb_top_k             = rb_top_k if collect_rb_candidates else 0,
+            remasking_strategy   = config.rollout.remasking_strategy,
+            block_length         = block_size,
+            denoising_steps      = config.rollout.denoising_steps_per_block,
+            dynamic_threshold    = config.rollout.dynamic_threshold
         )
-        try:
-            outputs = llm.generate_streaming(prompt_chunks[0], sampling_params, max_active=config.rollout.max_active)
-            for j, o in enumerate(outputs):
-                seq_pairs.append( (
-                    index_chunks[0][j],
-                    o["text"],
-                    o.get("first_unmask_times", None)
-                ) )
-        finally:
-            _cleanup()
-    else:
-        ctx = mp.get_context("spawn")
+        max_active_local = int(max_active_override) if max_active_override is not None else config.rollout.max_active
+
+        def _chunk_by_groups(lst, ng):
+            L = len(lst)
+            if ng <= 1: return [lst]
+            chunk_size = math.ceil(L / ng)
+            return [ lst[i*chunk_size : min((i+1)*chunk_size, L)] for i in range(ng) ]
+
+        prompt_chunks = _chunk_by_groups(shuffled_prompts, ngroups)
+        index_chunks  = _chunk_by_groups(shuffled_original, ngroups)
+
+        seq_pairs = []
+
         enforce_eager_local = False if tp > 1 else True
 
-        base_port = 29000
-        store_ports = [base_port + g for g in range(ngroups)]
+        if ngroups == 1:
+            from jetengine_ext.llm import LLM
+            from jetengine_ext.sampling_params import SamplingParams
+
+            os.environ["CUDA_VISIBLE_DEVICES"] = ",".join(map(str, groups[0]))
+            torch.cuda.set_device(0)
+
+            llm = LLM(
+                model_path,
+                enforce_eager=enforce_eager_local,
+                tensor_parallel_size=tp,
+                mask_token_id=151669,
+                block_length=block_size,
+                gpu_memory_utilization=getattr(config.rollout, "gpu_memory_utilization", 0.7)
+            )
+            sampling_params = SamplingParams(**sampling_kwargs)
+            try:
+                outputs = llm.generate_streaming(
+                    prompt_chunks[0],
+                    sampling_params,
+                    max_active=max_active_local,
+                )
+                for j, o in enumerate(outputs):
+                    seq_pairs.append((
+                        index_chunks[0][j],
+                        o["text"],
+                        o.get("first_unmask_times", None),
+                        o.get("token_ids", None),
+                        o.get("rb_candidates", None),
+                        o.get("rb_snapshots", None),
+                    ))
+            finally:
+                try:
+                    if hasattr(llm, "exit"):
+                        llm.exit()
+                    elif hasattr(llm, "shutdown"):
+                        llm.shutdown()
+                except Exception:
+                    pass
+            return seq_pairs
+
+        # Use multiprocessing only when we truly have multiple groups.
+        ctx = mp.get_context("spawn")
+
+        def _find_free_port():
+            import socket
+            with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as s:
+                s.bind(("", 0))
+                return s.getsockname()[1]
+
+        base_port = _find_free_port()
+        import random as rand
+        store_ports = [base_port + g * 10 + rand.randint(0, 5) for g in range(ngroups)]
 
         out_q = ctx.Queue()
         procs = []
         for g in range(ngroups):
-            if len(prompt_chunks[g]) == 0:
-                continue
+            if len(prompt_chunks[g]) == 0: continue
             args = (
                 model_path, tp, block_size, sampling_kwargs, groups[g],
                 prompt_chunks[g], index_chunks[g],
                 enforce_eager_local, max_active_local, store_ports[g],
+                getattr(config.rollout, "gpu_memory_utilization", 0.7)
             )
             p = ctx.Process(target=_llm_worker_entry, args=(args, out_q), daemon=False)
             p.start()
             procs.append(p)
             _child_ps.append(p)  
 
-        import queue, time
-
+        import queue
         results_needed = len(procs)
         results_got = 0
-
         while results_got < results_needed:
             try:
                 kind, payload = out_q.get(timeout=1800)
             except queue.Empty:
                 dead = [p for p in procs if not p.is_alive()]
                 if dead:
-                    for p in dead:
-                        print(f"[parent] worker pid={p.pid} exitcode={p.exitcode} (no result)", flush=True)
-                    for p in procs:
-                        if p.is_alive():
-                            p.terminate()
-                    for p in procs:
-                        p.join(timeout=5)
-                    raise RuntimeError("Some workers died without returning results. See logs above.")
+                    raise RuntimeError("Workers died without returning results.")
                 continue
 
             if kind == "ok":
                 seq_pairs.extend(payload)
                 results_got += 1
-            else:  # "err"
-                print(f"[parent] worker error on port {payload['port']} pid {payload['pid']}:\n{payload['traceback']}", flush=True)
+            else: 
                 for p in procs:
-                    if p.is_alive():
-                        p.terminate()
+                    if p.is_alive(): p.terminate()
+                err_tb = payload.get("traceback", "Unknown")
                 for p in procs:
                     p.join(timeout=5)
-                raise RuntimeError("Worker failed. See traceback above.")
+                _child_ps.clear()
+
+                is_oom = ("CUDA out of memory" in err_tb) or ("OutOfMemoryError" in err_tb)
+                if is_oom:
+                    next_ngroups = max(1, ngroups // 2) if ngroups > 1 else ngroups
+                    next_max_active = max(1, max_active_local // 2) if max_active_local > 1 else max_active_local
+                    can_retry = (
+                        retry_depth < 3 and (
+                            next_ngroups < ngroups or next_max_active < max_active_local
+                        )
+                    )
+                    if can_retry:
+                        cprint(
+                            f"Generation worker OOM; retrying with ngroups={next_ngroups}, max_active={next_max_active}",
+                            "yellow",
+                        )
+                        gc.collect()
+                        if torch.cuda.is_available():
+                            torch.cuda.empty_cache()
+                        return run_generation(
+                            prompts_to_run,
+                            indices_to_run,
+                            collect_rb_candidates=collect_rb_candidates,
+                            max_groups_override=next_ngroups,
+                            max_active_override=next_max_active,
+                            retry_depth=retry_depth + 1,
+                        )
+
+                raise RuntimeError(f"Worker failed: {err_tb}")
 
         for p in procs:
             p.join()
+        _child_ps.clear()
 
+        return seq_pairs
 
-    # ------------------- 3. restore original order -------------------
+    def normalize_rb_candidate(candidate):
+        if not candidate:
+            return None
+        token_ids = candidate.get("token_ids") or []
+        probs = candidate.get("probs") or []
+        usable = min(len(token_ids), len(probs))
+        if usable == 0:
+            return None
+        return token_ids[:usable], probs[:usable]
 
+    def get_candidate_snapshot(candidate, snapshots):
+        if not candidate:
+            return None, None
+        snapshot_id = candidate.get("snapshot_id", None)
+        local_idx = candidate.get("local_idx", None)
+        if snapshot_id is None or local_idx is None:
+            return None, None
+        if snapshot_id < 0 or snapshot_id >= len(snapshots):
+            return None, None
+        return snapshots[snapshot_id], int(local_idx)
 
-    restored_outputs = [None] * N
-    restored_steps   = [None] * N
+    if rb_enabled:
+        from jetengine_ext.engine.sequence import ReplayBranchRequest
 
-    for item in seq_pairs:
-        if len(item) == 2:
-            gi, text = item
-            steps = None
-        else:
-            gi, text, steps = item
-        restored_outputs[gi] = text
-        restored_steps[gi]   = steps
+        cprint("Stage 1: Generating original sequences...", "green")
+        initial_seq_pairs = run_generation(
+            generation_prompts,
+            list(range(len(generation_prompts))),
+            collect_rb_candidates=True,
+        )
 
+        # Cleanup after Stage 1
+        gc.collect()
+        torch.cuda.empty_cache()
 
-    for i in range(N):
-        if restored_outputs[i] is None:
-            restored_outputs[i] = ""
-        if restored_steps[i] is None:
-            restored_steps[i] = ""
+        branch_requests = []
+        branch_original_idx = []
+        branch_metadata = []
+
+        temp_outputs = {i: [] for i in range(num)}
+        temp_steps = {i: [] for i in range(num)}
+        temp_token_ids = {i: [] for i in range(num)}
+        temp_branches = {i: [] for i in range(num)}
+
+        cprint(f"Processing {len(initial_seq_pairs)} initial sequences with JetEngine RB candidates...", "yellow")
+
+        for seq_i, (orig_idx, text, steps, token_ids, rb_candidates, rb_snapshots) in enumerate(initial_seq_pairs):
+            task_idx = index_list[orig_idx]
+            temp_outputs[task_idx].append(text)
+            temp_steps[task_idx].append(steps if steps else [])
+            temp_token_ids[task_idx].append(list(token_ids or []))
+            temp_branches[task_idx].append({
+                "branch_prob": 1.0,
+                "is_main_branch": True,
+                "branch_mode": "main",
+                "t": -1,
+                "expansion_step": None,
+                "actual_token_id": None,
+                "alt_token_id": None,
+                "snapshot_id": None,
+                "frozen_response_positions": [],
+                "selection_uncertainty": 0.0,
+            })
+
+            step_map = list(steps or [])
+            completion_token_ids = list(token_ids or [])
+            candidate_list = list(rb_candidates or [])
+            snapshot_list = list(rb_snapshots or [])
+            usable = min(len(step_map), len(completion_token_ids), len(candidate_list))
+
+            if k_sample <= 1 or usable == 0 or not snapshot_list:
+                continue
+
+            step_map = step_map[:usable]
+            completion_token_ids = completion_token_ids[:usable]
+            candidate_list = candidate_list[:usable]
+
+            point_uncertainties = []
+            for t in range(usable):
+                candidate = candidate_list[t]
+                candidate_info = normalize_rb_candidate(candidate)
+                if candidate_info is None:
+                    continue
+                snapshot, local_idx = get_candidate_snapshot(candidate, snapshot_list)
+                if snapshot is None:
+                    continue
+                point_top_ids, point_top_probs = candidate_info
+                actual_tok = int(completion_token_ids[t])
+                alt_candidates = [
+                    (int(tok_id), float(tok_prob))
+                    for tok_id, tok_prob in zip(point_top_ids, point_top_probs)
+                    if int(tok_id) != actual_tok
+                ]
+                if not alt_candidates:
+                    continue
+                uncertainty = 1.0 - float(point_top_probs[0])
+                if uncertainty < (1.0 - rb_dynamic_threshold):
+                    continue
+                point_uncertainties.append((
+                    uncertainty,
+                    int(step_map[t]),
+                    t,
+                    int(candidate.get("snapshot_id")),
+                    local_idx,
+                    snapshot,
+                    actual_tok,
+                    alt_candidates,
+                ))
+
+            point_uncertainties.sort(key=lambda x: (-x[0], x[1], x[2]))
+            if rb_max_expansion_points > 0:
+                point_uncertainties = point_uncertainties[:rb_max_expansion_points]
+
+            budget = k_sample - 1
+            for unc, expansion_step, t, snapshot_id, local_idx, snapshot, actual_tok, alt_candidates in point_uncertainties:
+                if budget <= 0:
+                    break
+                block_response_positions = list(snapshot.get("block_response_positions") or [])
+                if local_idx < 0 or local_idx >= len(block_response_positions):
+                    continue
+                if block_response_positions[local_idx] != t:
+                    continue
+
+                frozen_positions = sorted({
+                    int(pos)
+                    for pos in (snapshot.get("frozen_response_positions") or [])
+                    if isinstance(pos, (int, np.integer)) and int(pos) >= 0 and int(pos) != t
+                })
+
+                for alt_tok_id, alt_prob in alt_candidates:
+                    if budget <= 0:
+                        break
+                    branch_meta = {
+                        "branch_prob": float(alt_prob),
+                        "is_main_branch": False,
+                        "t": t,
+                        "expansion_step": expansion_step,
+                        "actual_token_id": actual_tok,
+                        "alt_token_id": int(alt_tok_id),
+                        "snapshot_id": snapshot_id,
+                        "frozen_response_positions": frozen_positions,
+                        "branch_mode": "post_step_replay",
+                        "selection_uncertainty": float(unc),
+                    }
+                    branch_requests.append(ReplayBranchRequest(
+                        prefix_token_ids=list(snapshot.get("prefix_token_ids") or []),
+                        num_prompt_tokens=int(snapshot.get("num_prompt_tokens", 0)),
+                        prefix_first_unmask_steps=list(snapshot.get("prefix_first_unmask_steps") or []),
+                        intermediate_block_tokens=list(snapshot.get("intermediate_block_tokens") or []),
+                        block_first_unmask_steps=(
+                            list(snapshot["block_first_unmask_steps"])
+                            if snapshot.get("block_first_unmask_steps") is not None
+                            else None
+                        ),
+                        current_denoising_step=int(snapshot.get("current_denoising_step", 0)),
+                        global_denoising_step=int(snapshot.get("global_denoising_step", 0)),
+                        status_after_step=snapshot.get("status_after_step", "DENOISING"),
+                        target_local_idx=int(local_idx),
+                        alt_tok_id=int(alt_tok_id),
+                        frozen_response_positions=frozen_positions,
+                        branch_meta=branch_meta,
+                    ))
+                    branch_original_idx.append(task_idx)
+                    branch_metadata.append(branch_meta)
+                    budget -= 1
+
+        cprint("Stage 2: Generating branch suffixes...", "green")
+        branched_seq_pairs = run_generation(branch_requests, list(range(len(branch_requests))))
+
+        for local_branch_idx, text, steps, token_ids, _, _ in branched_seq_pairs:
+            task_idx = branch_original_idx[local_branch_idx]
+            temp_outputs[task_idx].append(text)
+            temp_steps[task_idx].append(steps if steps else [])
+            temp_token_ids[task_idx].append(list(token_ids or []))
+            temp_branches[task_idx].append(dict(branch_metadata[local_branch_idx]))
+            
+        restored_outputs = []
+        restored_steps = []
+        restored_token_ids = []
+        index_list_restored = []
+        
+        for i in range(num):
+            while len(temp_outputs[i]) < k_sample:
+                 temp_outputs[i].append(temp_outputs[i][0])
+                 temp_steps[i].append(temp_steps[i][0])
+                 temp_token_ids[i].append(temp_token_ids[i][0])
+                 temp_branches[i].append({
+                     "branch_prob": 1.0,
+                     "is_main_branch": False,
+                     "branch_mode": "duplicate_fallback",
+                     "t": -1,
+                     "expansion_step": None,
+                     "actual_token_id": None,
+                     "alt_token_id": None,
+                     "snapshot_id": None,
+                     "frozen_response_positions": [],
+                     "selection_uncertainty": 0.0,
+                 })
+            
+            for j in range(k_sample):
+                restored_outputs.append(temp_outputs[i][j])
+                restored_steps.append(temp_steps[i][j])
+                restored_token_ids.append(temp_token_ids[i][j])
+                data[i]["rb_branches"].append(temp_branches[i][j])
+                index_list_restored.append(i)
+                
+        index_list = index_list_restored
+
+    else:
+        cprint("start generation...", "green")
+        seq_pairs = run_generation(generation_prompts, list(range(len(generation_prompts))))
+        restored_outputs = [None] * len(generation_prompts)
+        restored_steps   = [None] * len(generation_prompts)
+        restored_token_ids = [None] * len(generation_prompts)
+        for orig_idx, text, steps, token_ids, _, _ in seq_pairs:
+            restored_outputs[orig_idx] = text
+            restored_steps[orig_idx] = steps
+            restored_token_ids[orig_idx] = list(token_ids or [])
 
     cprint("generation job done!", "green")
 
@@ -730,8 +959,10 @@ if __name__ == "__main__":
         index_i = index_list[i]
         data[index_i]["full_output"].append(full_output)
         step_map_i = restored_steps[i] if restored_steps[i] is not None else []
+        token_ids_i = restored_token_ids[i] if restored_token_ids[i] is not None else []
         #print(step_map_i)
         data[index_i]["step_map"].append(step_map_i)
+        data[index_i]["response_token_ids"].append(token_ids_i)
         data[index_i]["extracted_output"].append(extracted_output)
         data[index_i]["response_length"].append(response_length[i])
         i += 1
@@ -744,6 +975,3 @@ if __name__ == "__main__":
     os.makedirs(os.path.dirname(output_file_name), exist_ok=True)
     with open(output_file_name, "w", encoding="utf-8") as f:
         json.dump(data, f, indent=2, ensure_ascii=False)
-
-
-

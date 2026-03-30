@@ -13,11 +13,13 @@ experiment:
     eval_every: 10
     train_value_every: 1
     current_epoch: 1
-    deepspeed_file: "1_node_4_gpus_deepspeed_zero2_no_offload"
+    deepspeed_file: "1_node_2_gpus_deepspeed_zero2_no_offload"
     num_node: 1
     node_index: 0
 
 model:
+    # pretrained_model: "JetLM/SDAR-1.7B-Chat" # absolute path of your model
+    # value_base_model: "JetLM/SDAR-1.7B-Chat" # absolute path of your model
     pretrained_model: "Gen-Verse/TraDo-4B-Instruct" # absolute path of your model
     value_base_model: "Gen-Verse/TraDo-4B-Instruct" # absolute path of your model
     optimized_name: "optimized" # the output name for your optimized policy model, will be saved under sft_dream/ckpt
@@ -34,7 +36,7 @@ dataset:
 # also see explanations in eval configs
 rollout:
     tensor_parallel_size: 1 # set to 1 by default, if oom, try reduce max_active first, if still oom, set tensor_parallel_size to 8
-    max_active: 256
+    max_active: 64
     num_task_per_step: 64
     num_response_per_task: 16
     temperature: 1.0
@@ -43,11 +45,12 @@ rollout:
     denoising_steps_per_block: 4
     top_p: 1.0
     top_k: 0
-    remasking_strategy: "low_confidence_dynamic" #"low_confidence_static""low_confidence_dynamic"
+    remasking_strategy: "low_confidence_static" #"low_confidence_static""low_confidence_dynamic"
     dynamic_threshold: 0.9 # no use for "low_confidence_static"
     start_with_think: False
     rb_rollout: True 
     rb_top_k: 5
+    gpu_memory_utilization: 0.9
 
 execute:
     num_chunk: 128 # batch size of executing codes in coding eval tasks
@@ -102,7 +105,7 @@ evaluation:
     eval_dataset: "MATH500"  # "MATH500" "LiveCodeBench"
     data_type: "math" # "math" "code"
     tensor_parallel_size: 1
-    max_active: 256
+    max_active: 64
     num_response_per_task: 3
     temperature: 1.0
     max_token: 2000

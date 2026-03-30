@@ -69,7 +69,7 @@ class Scheduler:
         if run_type == RunType.PREFILL:
             for seq in seqs:
                 seq.num_cached_tokens = seq.num_prefill_tokens
-                seq.status = SequenceStatus.DENOISING
+                seq.status = getattr(seq, "status_after_prefill", SequenceStatus.DENOISING)
         
         elif run_type == RunType.DENOISE:
             start_idx = 0
@@ -84,14 +84,13 @@ class Scheduler:
                     block_len = seq.block_length
                     if not self.consistent_sampling_params:
                         if seq.top_k > 0:
-                            probs = self.sample_pipe(logits[start_idx : start_idx + block_len], temperature=seq.temperature, top_k=seq.top_k, top_p=seq.top_p) 
+                            seq_probs = self.sample_pipe(logits[start_idx : start_idx + block_len], temperature=seq.temperature, top_k=seq.top_k, top_p=seq.top_p) 
                         else:
-                            probs = self.sample_pipe_topk0(logits[start_idx : start_idx + block_len], temperature=seq.temperature, top_p=seq.top_p)
-                        seq_x0 = torch.multinomial(probs, num_samples=1).squeeze(-1) 
-                        seq_x0_p = torch.gather(probs, -1, seq_x0.unsqueeze(-1)).squeeze(-1)    
+                            seq_probs = self.sample_pipe_topk0(logits[start_idx : start_idx + block_len], temperature=seq.temperature, top_p=seq.top_p)
                     else:
-                        seq_x0 = torch.multinomial(probs[start_idx : start_idx + block_len], num_samples=1).squeeze(-1) 
-                        seq_x0_p = torch.gather(probs[start_idx : start_idx + block_len], -1, seq_x0.unsqueeze(-1)).squeeze(-1)    
+                        seq_probs = probs[start_idx : start_idx + block_len]
+                    seq_x0 = torch.multinomial(seq_probs, num_samples=1).squeeze(-1) 
+                    seq_x0_p = torch.gather(seq_probs, -1, seq_x0.unsqueeze(-1)).squeeze(-1)    
                     
                     current_block_tensor = torch.tensor(seq.intermediate_block_tokens, device=logits.device)
                     mask_index = (current_block_tensor == self.mask_token_id)
@@ -119,8 +118,7 @@ class Scheduler:
                             transfer_index[top_indices] = True
                         num_to_transfer = transfer_index.sum().item() if transfer_index.sum().item() > 0 else num_to_transfer
                     elif 'entropy_bounded' in seq.remasking_strategy:
-                        block_probs = probs[start_idx : start_idx + block_len]
-                        P = block_probs[mask_index]
+                        P = seq_probs[mask_index]
                         eps = 1e-12
                         entropies = -(P.clamp_min(eps) * (P.clamp_min(eps)).log()).sum(dim=-1)
                         ent_sorted, order = torch.sort(entropies, dim=0, descending=False)
@@ -143,17 +141,28 @@ class Scheduler:
 
 
 
-                    # newly added
+                    # RB collection starts from the positions accepted in this
+                    # denoising step:
+                    # 1. record the first global step when each position is
+                    #    unmasked;
+                    # 2. update the current block in place;
+                    # 3. if RB is enabled, keep only newly unmasked response
+                    #    positions, save one replay snapshot for this post-step
+                    #    state, and attach per-position top-k alternatives to
+                    #    that snapshot so downstream code can rebuild replay
+                    #    branches from the exact same state.
                     if seq.block_first_unmask_steps is None or len(seq.block_first_unmask_steps) != block_len:
                         seq.block_first_unmask_steps = [0] * block_len
+                    if seq.collect_rb_candidates and (
+                        seq.block_rb_candidates is None or len(seq.block_rb_candidates) != block_len
+                    ):
+                        seq.block_rb_candidates = [None] * block_len
                     first_time_global = seq.global_denoising_step + 1
+                    newly_unmasked = []
                     for idx in original_indices:
                         if seq.block_first_unmask_steps[idx] == 0:
                             seq.block_first_unmask_steps[idx] = first_time_global
-
-
-
-                    
+                            newly_unmasked.append(idx)
 
                     for idx, token in zip(original_indices, accepted_tokens):
                         new_block_list[idx] = token
@@ -165,10 +174,29 @@ class Scheduler:
                     # Check if block is fully denoised
                     is_fully_denoised = (self.mask_token_id not in seq.intermediate_block_tokens) or \
                                         (seq.current_denoising_step >= seq.denoising_steps)
+                    status_after_step = SequenceStatus.SAVING if is_fully_denoised else SequenceStatus.DENOISING
+
+                    if seq.collect_rb_candidates and seq.rb_top_k > 0 and newly_unmasked:
+                        response_positions = seq.get_block_response_positions()
+                        response_unmasked = [idx for idx in newly_unmasked if response_positions[idx] >= 0]
+                        if response_unmasked:
+                            snapshot_id = seq.add_rb_snapshot(status_after_step)
+                            top_k = min(seq.rb_top_k, seq_probs.shape[-1])
+                            selected_probs = seq_probs[response_unmasked]
+                            top_probs, top_ids = torch.topk(selected_probs, k=top_k, dim=-1)
+                            for idx, cand_ids, cand_probs in zip(response_unmasked, top_ids, top_probs):
+                                seq.block_rb_candidates[idx] = {
+                                    "token_ids": cand_ids.tolist(),
+                                    "probs": cand_probs.tolist(),
+                                    "snapshot_id": snapshot_id,
+                                    "local_idx": idx,
+                                    "response_pos": response_positions[idx],
+                                    "first_unmask_step": seq.block_first_unmask_steps[idx],
+                                }
 
                     if is_fully_denoised:
                         # Block is done, commit it and check if generation is finished
-                        seq.status = SequenceStatus.FINISHED if seq.is_finished else SequenceStatus.SAVING
+                        seq.status = status_after_step
                     seq.num_to_transfer = num_to_transfer
                     
                 elif seq.status == SequenceStatus.SAVING:

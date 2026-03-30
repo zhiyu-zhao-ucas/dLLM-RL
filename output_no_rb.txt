@@ -1,0 +1,79 @@
+🚨 Config not found for sdar. You can manually add it to HARDCODED_CONFIG_FOR_MODELS in utils/args_doc.py
+🚨 Config not found for sdar. You can manually add it to HARDCODED_CONFIG_FOR_MODELS in utils/args_doc.py
+🚨 `store_kv` is part of SDARModel.forward's signature, but not documented. Make sure to add it to the docstring of the function in /scratch1/zhiyu/code/dLLM-RL/models/sdar/modeling_sdar.py.
+🚨 Config not found for sdar. You can manually add it to HARDCODED_CONFIG_FOR_MODELS in utils/args_doc.py
+🚨 Config not found for sdar. You can manually add it to HARDCODED_CONFIG_FOR_MODELS in utils/args_doc.py
+🚨 Config not found for sdar. You can manually add it to HARDCODED_CONFIG_FOR_MODELS in utils/args_doc.py
+start generation...
+[preflight] CUDA_VISIBLE_DEVICES=2,3
+[preflight] parent sees torch.cuda.device_count()=2
+[worker pid=3784062] CVD=3, port=29001, prompts=512
+[worker pid=3784060] CVD=2, port=29000, prompts=512
+generation job done!
+
+
+
+train step: 1  remasking_strategy: low_confidence_dynamic  top_k: 0  acc: 0.5390625  avg length: 645.5546875
+🚨 Config not found for sdar. You can manually add it to HARDCODED_CONFIG_FOR_MODELS in utils/args_doc.py
+🚨 Config not found for sdar. You can manually add it to HARDCODED_CONFIG_FOR_MODELS in utils/args_doc.py
+🚨 `store_kv` is part of SDARModel.forward's signature, but not documented. Make sure to add it to the docstring of the function in /scratch1/zhiyu/code/dLLM-RL/models/sdar/modeling_sdar.py.
+🚨 Config not found for sdar. You can manually add it to HARDCODED_CONFIG_FOR_MODELS in utils/args_doc.py
+🚨 Config not found for sdar. You can manually add it to HARDCODED_CONFIG_FOR_MODELS in utils/args_doc.py
+🚨 Config not found for sdar. You can manually add it to HARDCODED_CONFIG_FOR_MODELS in utils/args_doc.py
+🚨 Config not found for sdar. You can manually add it to HARDCODED_CONFIG_FOR_MODELS in utils/args_doc.py
+🚨 Config not found for sdar. You can manually add it to HARDCODED_CONFIG_FOR_MODELS in utils/args_doc.py
+🚨 `store_kv` is part of SDARModel.forward's signature, but not documented. Make sure to add it to the docstring of the function in /scratch1/zhiyu/code/dLLM-RL/models/sdar/modeling_sdar.py.
+🚨 Config not found for sdar. You can manually add it to HARDCODED_CONFIG_FOR_MODELS in utils/args_doc.py
+🚨 Config not found for sdar. You can manually add it to HARDCODED_CONFIG_FOR_MODELS in utils/args_doc.py
+🚨 Config not found for sdar. You can manually add it to HARDCODED_CONFIG_FOR_MODELS in utils/args_doc.py
+tensor(0.0023, device='cuda:1', grad_fn=<DivBackward0>)
+tensor(0.0025, device='cuda:0', grad_fn=<DivBackward0>)
+tensor(0.0017, device='cuda:0', grad_fn=<DivBackward0>)
+tensor(0.0005, device='cuda:1', grad_fn=<DivBackward0>)
+tensor(0.0011, device='cuda:1', grad_fn=<DivBackward0>)
+tensor(0.0012, device='cuda:0', grad_fn=<DivBackward0>)
+tensor(0.0009, device='cuda:0', grad_fn=<DivBackward0>)
+tensor(0.0002, device='cuda:1', grad_fn=<DivBackward0>)
+tensor(0.0025, device='cuda:0', grad_fn=<DivBackward0>)
+tensor(0.0024, device='cuda:1', grad_fn=<DivBackward0>)
+tensor(0.0013, device='cuda:0', grad_fn=<DivBackward0>)
+tensor(0.0006, device='cuda:1', grad_fn=<DivBackward0>)
+tensor(0.0039, device='cuda:0', grad_fn=<DivBackward0>)
+tensor(0.0036, device='cuda:1', grad_fn=<DivBackward0>)
+tensor(0.0026, device='cuda:0', grad_fn=<DivBackward0>)
+tensor(0.0010, device='cuda:1', grad_fn=<DivBackward0>)
+tensor(0.0033, device='cuda:0', grad_fn=<DivBackward0>)
+tensor(0.0031, device='cuda:1', grad_fn=<DivBackward0>)
+
+
+train step: 1  first_few_avg_loss: 0.002755  last_few_avg_loss: 0.002451  avg_loss: 0.004189  
+🚨 Config not found for sdar. You can manually add it to HARDCODED_CONFIG_FOR_MODELS in utils/args_doc.py
+🚨 Config not found for sdar. You can manually add it to HARDCODED_CONFIG_FOR_MODELS in utils/args_doc.py
+🚨 `store_kv` is part of SDARModel.forward's signature, but not documented. Make sure to add it to the docstring of the function in /scratch1/zhiyu/code/dLLM-RL/models/sdar/modeling_sdar.py.
+🚨 Config not found for sdar. You can manually add it to HARDCODED_CONFIG_FOR_MODELS in utils/args_doc.py
+🚨 Config not found for sdar. You can manually add it to HARDCODED_CONFIG_FOR_MODELS in utils/args_doc.py
+🚨 Config not found for sdar. You can manually add it to HARDCODED_CONFIG_FOR_MODELS in utils/args_doc.py
+🚨 Config not found for sdar. You can manually add it to HARDCODED_CONFIG_FOR_MODELS in utils/args_doc.py
+🚨 Config not found for sdar. You can manually add it to HARDCODED_CONFIG_FOR_MODELS in utils/args_doc.py
+🚨 `store_kv` is part of SDARModel.forward's signature, but not documented. Make sure to add it to the docstring of the function in /scratch1/zhiyu/code/dLLM-RL/models/sdar/modeling_sdar.py.
+🚨 Config not found for sdar. You can manually add it to HARDCODED_CONFIG_FOR_MODELS in utils/args_doc.py
+🚨 Config not found for sdar. You can manually add it to HARDCODED_CONFIG_FOR_MODELS in utils/args_doc.py
+🚨 Config not found for sdar. You can manually add it to HARDCODED_CONFIG_FOR_MODELS in utils/args_doc.py
+tensor(0.0050, device='cuda:0', grad_fn=<DivBackward0>)
+tensor(0.0047, device='cuda:1', grad_fn=<DivBackward0>)
+tensor(0.0010, device='cuda:1', grad_fn=<DivBackward0>)
+tensor(0.0034, device='cuda:0', grad_fn=<DivBackward0>)
+tensor(0.0025, device='cuda:0', grad_fn=<DivBackward0>)tensor(0.0022, device='cuda:1', grad_fn=<DivBackward0>)
+
+tensor(0.0005, device='cuda:1', grad_fn=<DivBackward0>)
+tensor(0.0018, device='cuda:0', grad_fn=<DivBackward0>)
+tensor(-0.0045, device='cuda:1', grad_fn=<DivBackward0>)
+tensor(-0.0047, device='cuda:0', grad_fn=<DivBackward0>)
+tensor(-0.0024, device='cuda:0', grad_fn=<DivBackward0>)
+tensor(-0.0011, device='cuda:1', grad_fn=<DivBackward0>)
+tensor(-0.0072, device='cuda:0', grad_fn=<DivBackward0>)
+tensor(-0.0067, device='cuda:1', grad_fn=<DivBackward0>)
+tensor(-0.0049, device='cuda:0', grad_fn=<DivBackward0>)
+tensor(-0.0019, device='cuda:1', grad_fn=<DivBackward0>)
+tensor(0.0066, device='cuda:1', grad_fn=<DivBackward0>)
+tensor(0.0070, device='cuda:0', grad_fn=<DivBackward0>)

@@ -6,6 +6,8 @@ class SamplingParams:
     temperature: float = 1.0
     max_tokens: int = 64
     ignore_eos: bool = False
+    collect_rb_candidates: bool = False
+    rb_top_k: int = 0
 
     # Block Diffusion Parameters
     block_length: int = 4

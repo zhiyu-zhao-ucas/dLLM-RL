@@ -93,7 +93,7 @@ if __name__ == "__main__":
         cfg_i = f"config=../configs/{project_name}.yaml"
         ep    = f"experiment.current_epoch={i}"
 
-        base = ["conda", "run", "-n", "CURE2", "--no-capture-output", "python", "-u"]
+        base = ["conda", "run", "-n", "dllm-rl", "--no-capture-output", "python", "-u"]
 
         subprocess.run(base + ["rl_process_divide_data.py", cfg_i, ep], cwd="reward", check=True)
         subprocess.run(base + ["llm_process_reward.py",    cfg_i, ep], cwd="sample", check=True)

@@ -32,7 +32,7 @@ dataset:
 # also see explanations in eval configs
 rollout:
     tensor_parallel_size: 1 # set to 1 by default, if oom, try reduce max_active first, if still oom, set tensor_parallel_size to 8
-    max_active: 256
+    max_active: 64
     num_task_per_step: 64
     num_response_per_task: 16
     temperature: 1.0

@@ -381,11 +381,12 @@ if __name__ == "__main__":
                 block_size_list = cfg.evaluation.block_size
                 remasking_strategy_list = cfg.evaluation.remasking_strategy
                 if OmegaConf.select(cfg, "evaluation.top_k", default=MISSING) is not MISSING:
-                    top_k = cfg.evaluation.top_k
+                    top_k_list = cfg.evaluation.top_k
                 else:
-                    top_k = None
+                    top_k_list = [None] * len(remasking_strategy_list)
                 for j in range(len(remasking_strategy_list)):
                     remasking_strategy = remasking_strategy_list[j]
+                    top_k = top_k_list[j]
                     if model_base == "dream":
                         block_size = block_size_list[j]
                     elif model_base == "llada" or model_base == "mmada":

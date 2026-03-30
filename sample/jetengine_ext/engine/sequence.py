@@ -1,6 +1,7 @@
-from copy import copy
+from dataclasses import dataclass
 from enum import Enum, auto
 from itertools import count
+from typing import Any
 from jetengine_ext.sampling_params import SamplingParams
 
 
@@ -14,6 +15,22 @@ class SequenceStatus(Enum):
 class RunType(Enum):
     PREFILL = auto()
     DENOISE = auto()
+
+
+@dataclass
+class ReplayBranchRequest:
+    prefix_token_ids: list[int]
+    num_prompt_tokens: int
+    prefix_first_unmask_steps: list[int]
+    intermediate_block_tokens: list[int]
+    block_first_unmask_steps: list[int] | None
+    current_denoising_step: int
+    global_denoising_step: int
+    status_after_step: SequenceStatus | str
+    target_local_idx: int
+    alt_tok_id: int
+    frozen_response_positions: list[int]
+    branch_meta: dict[str, Any] | None = None
 
 
 class Sequence:
@@ -49,6 +66,7 @@ class Sequence:
             self.status = SequenceStatus.WAITING
         else:
             self.status = SequenceStatus.DENOISING
+        self.status_after_prefill = SequenceStatus.DENOISING
 
         # Block Diffusion parameters
         self.temperature = sampling_params.temperature
@@ -57,16 +75,86 @@ class Sequence:
         self.top_p = sampling_params.topp
         self.max_tokens = sampling_params.max_tokens
         self.ignore_eos = sampling_params.ignore_eos
+        self.collect_rb_candidates = sampling_params.collect_rb_candidates
+        self.rb_top_k = sampling_params.rb_top_k
         self.denoising_steps = sampling_params.denoising_steps
         self.remasking_strategy = sampling_params.remasking_strategy
         self.dynamic_threshold = sampling_params.dynamic_threshold
         self.eb_threshold = sampling_params.eb_threshold
         self.mask_token_id = mask_token_id
         self.num_transfer_tokens_per_step = self._get_num_transfer_tokens()
+        self.rb_candidates: list[dict[str, list[int] | list[float]] | None] | None = [] if self.collect_rb_candidates else None
+        self.block_rb_candidates: list[dict[str, list[int] | list[float]] | None] | None = (
+            [None] * len(self.intermediate_block_tokens) if self.collect_rb_candidates else None
+        )
+        self.rb_snapshots: list[dict[str, Any]] | None = [] if self.collect_rb_candidates else None
+        self.branch_meta: dict[str, Any] | None = None
 
         # State for KV Caching
         self.num_cached_tokens = 0
         self.block_table = []
+
+    @classmethod
+    def from_replay_request(
+        cls,
+        request: ReplayBranchRequest,
+        mask_token_id: int,
+        sampling_params=SamplingParams(),
+    ):
+        seq = cls.__new__(cls)
+        seq.seq_id = next(cls.counter)
+        seq.block_length = sampling_params.block_length
+        seq.prompt_token_ids = list(request.prefix_token_ids[:request.num_prompt_tokens])
+        seq.num_prefill_tokens = len(request.prefix_token_ids)
+        seq.token_ids = list(request.prefix_token_ids)
+        seq.num_tokens = len(seq.token_ids)
+        seq.num_prompt_tokens = int(request.num_prompt_tokens)
+
+        seq.intermediate_block_tokens = list(request.intermediate_block_tokens)
+        target_local_idx = int(request.target_local_idx)
+        if 0 <= target_local_idx < len(seq.intermediate_block_tokens):
+            seq.intermediate_block_tokens[target_local_idx] = int(request.alt_tok_id)
+
+        seq.num_to_transfer = 0
+        seq.current_denoising_step = int(request.current_denoising_step)
+        seq.first_unmask_steps = list(request.prefix_first_unmask_steps)
+        seq.block_first_unmask_steps = (
+            list(request.block_first_unmask_steps)
+            if request.block_first_unmask_steps is not None
+            else None
+        )
+        seq.global_denoising_step = int(request.global_denoising_step)
+
+        status_after_step = request.status_after_step
+        if isinstance(status_after_step, str):
+            status_after_step = SequenceStatus[status_after_step]
+        seq.status_after_prefill = status_after_step
+        seq.status = SequenceStatus.WAITING if seq.num_prefill_tokens > 0 else status_after_step
+
+        seq.temperature = sampling_params.temperature
+        seq.stop_words = sampling_params.stop_words if sampling_params.stop_words is not None else []
+        seq.top_k = sampling_params.topk
+        seq.top_p = sampling_params.topp
+        seq.max_tokens = sampling_params.max_tokens
+        seq.ignore_eos = sampling_params.ignore_eos
+        seq.collect_rb_candidates = sampling_params.collect_rb_candidates
+        seq.rb_top_k = sampling_params.rb_top_k
+        seq.denoising_steps = sampling_params.denoising_steps
+        seq.remasking_strategy = sampling_params.remasking_strategy
+        seq.dynamic_threshold = sampling_params.dynamic_threshold
+        seq.eb_threshold = sampling_params.eb_threshold
+        seq.mask_token_id = mask_token_id
+        seq.num_transfer_tokens_per_step = seq._get_num_transfer_tokens()
+        seq.rb_candidates = [] if seq.collect_rb_candidates else None
+        seq.block_rb_candidates = (
+            [None] * len(seq.intermediate_block_tokens) if seq.collect_rb_candidates else None
+        )
+        seq.rb_snapshots = [] if seq.collect_rb_candidates else None
+        seq.branch_meta = dict(request.branch_meta) if request.branch_meta is not None else None
+
+        seq.num_cached_tokens = 0
+        seq.block_table = []
+        return seq
 
     def __len__(self):
         return self.num_tokens
@@ -85,6 +173,9 @@ class Sequence:
     def start_new_block(self):
         self.current_denoising_step = 0
         self.intermediate_block_tokens = [self.mask_token_id] * self.block_length
+        self.block_first_unmask_steps = [0] * self.block_length
+        if self.collect_rb_candidates:
+            self.block_rb_candidates = [None] * self.block_length
         self.status = SequenceStatus.DENOISING
 
     '''
@@ -144,6 +235,12 @@ class Sequence:
             if start < k:
                 self.first_unmask_steps.extend(self.block_first_unmask_steps[start:k])
             self.block_first_unmask_steps = None
+        if self.block_rb_candidates is not None:
+            prompt_gap = max(0, self.num_prompt_tokens - before_ntok)
+            start = min(prompt_gap, k)
+            if start < k and self.rb_candidates is not None:
+                self.rb_candidates.extend(self.block_rb_candidates[start:k])
+            self.block_rb_candidates = None
 
         if self.num_tokens >= self.num_prompt_tokens + self.max_tokens:
             self.status = SequenceStatus.FINISHED
@@ -204,6 +301,46 @@ class Sequence:
         self.last_token = token_id
         self.num_tokens += 1
 
+    def get_block_response_positions(self):
+        positions = []
+        for idx in range(len(self.intermediate_block_tokens)):
+            abs_pos = self.num_tokens + idx
+            response_pos = abs_pos - self.num_prompt_tokens
+            positions.append(response_pos if response_pos >= 0 else -1)
+        return positions
+
+    def get_frozen_response_positions(self):
+        frozen = list(range(max(0, self.num_tokens - self.num_prompt_tokens)))
+        if self.block_first_unmask_steps is not None:
+            for response_pos, step_id in zip(self.get_block_response_positions(), self.block_first_unmask_steps):
+                if response_pos >= 0 and step_id > 0:
+                    frozen.append(response_pos)
+        return sorted(set(frozen))
+
+    def add_rb_snapshot(self, status_after_step: SequenceStatus | str):
+        if self.rb_snapshots is None:
+            return None
+        status_name = status_after_step.name if isinstance(status_after_step, SequenceStatus) else str(status_after_step)
+        snapshot = {
+            "prefix_token_ids": list(self.token_ids),
+            "num_prompt_tokens": int(self.num_prompt_tokens),
+            "prefix_first_unmask_steps": list(self.first_unmask_steps),
+            "intermediate_block_tokens": list(self.intermediate_block_tokens),
+            "block_first_unmask_steps": (
+                list(self.block_first_unmask_steps)
+                if self.block_first_unmask_steps is not None
+                else None
+            ),
+            "current_denoising_step": int(self.current_denoising_step),
+            "global_denoising_step": int(self.global_denoising_step),
+            "status_after_step": status_name,
+            "block_response_positions": self.get_block_response_positions(),
+            "frozen_response_positions": self.get_frozen_response_positions(),
+        }
+        snapshot_id = len(self.rb_snapshots)
+        self.rb_snapshots.append(snapshot)
+        return snapshot_id
+
     '''
     def __getstate__(self):
         # Simplified for multiprocessing; customize as needed
@@ -215,7 +352,9 @@ class Sequence:
          self.num_cached_tokens, self.block_table, self.intermediate_block_tokens, self.current_denoising_step) = state'''
     
     def __getstate__(self):
-        # Simplified for multiprocessing; customize as needed
+        # Keep TP worker payload compact: RB metadata is only consumed on the
+        # main process after scheduler.postprocess and does not need to cross
+        # the shared-memory boundary used by ModelRunner.
         return (self.seq_id, self.status, self.token_ids, self.num_tokens, self.num_prompt_tokens, 
                 self.num_cached_tokens, self.block_table, self.intermediate_block_tokens, self.current_denoising_step,
                 self.first_unmask_steps, self.block_first_unmask_steps, self.global_denoising_step)
@@ -224,6 +363,12 @@ class Sequence:
         (self.seq_id, self.status, self.token_ids, self.num_tokens, self.num_prompt_tokens, 
          self.num_cached_tokens, self.block_table, self.intermediate_block_tokens, self.current_denoising_step,
          self.first_unmask_steps, self.block_first_unmask_steps, self.global_denoising_step) = state
+        self.status_after_prefill = SequenceStatus.DENOISING
+        self.collect_rb_candidates = False
+        self.rb_top_k = 0
+        self.rb_candidates = None
+        self.block_rb_candidates = None
+        self.rb_snapshots = None
+        self.branch_meta = None
     
     
-
